@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jumeau numérique du carrefour</title>
+<style>
+:root{
+  --asph:#26282c; --road:#34373d; --sign:#0b4ea2; --sign-d:#083b7c; --paper:#f4f2ea; --mark:#f5c518;
+  --red:#ff4b3e; --org:#ffa726; --grn:#27dc6e; --mut:#b9c6dc; --c:#ff4b3e;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;background:var(--asph);color:var(--paper);
+  font:15px/1.45 "Bahnschrift","DIN Alternate","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:18px 16px 36px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.1;margin:0;font-weight:700}
+.sub{color:var(--mut);margin:4px 0 0}
+.rule{height:3px;margin:14px 0 18px;background:repeating-linear-gradient(90deg,var(--mark) 0 18px,transparent 18px 32px)}
+.pills{display:flex;gap:10px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:9px;padding:8px 14px;border-radius:999px;background:#1c1e22;border:1px solid #3b3e45;font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:#6b7280}
+.pill.on .dot{background:var(--grn);animation:pulse 1.8s infinite}
+.pill.live.on .dot{background:var(--red);animation:pulseR 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(39,220,110,.55)}70%{box-shadow:0 0 0 9px rgba(39,220,110,0)}100%{box-shadow:0 0 0 0 rgba(39,220,110,0)}}
+@keyframes pulseR{0%{box-shadow:0 0 0 0 rgba(255,75,62,.6)}70%{box-shadow:0 0 0 9px rgba(255,75,62,0)}100%{box-shadow:0 0 0 0 rgba(255,75,62,0)}}
+.grid{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){.grid{grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);align-items:start}.colL{position:sticky;top:14px}}
+.colR{display:grid;gap:16px}
+.scene{position:relative;border-radius:20px;overflow:hidden;box-shadow:0 0 0 4px #1a1c1f,0 10px 30px rgba(0,0,0,.35);background:#12161a}
+.scene canvas{display:block;width:100%;aspect-ratio:4/3;transition:filter .6s}
+.scene.night canvas{filter:brightness(.7) saturate(.8)}
+.scene.stop{animation:alarm 1.3s ease-in-out infinite}
+@keyframes alarm{50%{box-shadow:0 0 0 4px rgba(255,75,62,.85),0 10px 30px rgba(0,0,0,.35)}}
+.chip{position:absolute;padding:6px 12px;border-radius:999px;background:rgba(18,20,24,.82);border:1px solid rgba(244,242,234,.25);font-weight:600;font-size:14px}
+.chip.tl{left:12px;top:12px}
+.chip.tr{right:12px;top:12px}
+.chip b{font-variant-numeric:tabular-nums}
+.zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+.zoom button{width:38px;height:38px;border-radius:10px;border:1px solid rgba(244,242,234,.35);background:rgba(18,20,24,.82);color:var(--paper);font:inherit;font-size:19px;font-weight:700;cursor:pointer}
+.zoom button.w{width:auto;padding:0 12px;font-size:14px}
+.zoom button:hover{background:rgba(60,64,72,.95)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin:12px 4px 0;color:var(--mut);font-size:13px}
+.legend i{display:inline-block;width:14px;height:8px;border-radius:3px;margin-right:6px;vertical-align:middle}
+.sign{background:var(--sign);border-radius:18px;padding:20px 22px;box-shadow:inset 0 0 0 3px var(--sign),inset 0 0 0 5px rgba(244,242,234,.9),0 6px 0 #062a57}
+.sign h2{margin:0 0 12px;font-size:18px;font-weight:700}
+.big{font-size:21px;font-weight:700}
+.mut{color:#dbe6f7;font-size:14px}
+.heads{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.head{background:rgba(0,0,0,.28);border-radius:12px;padding:8px 6px 10px;text-align:center}
+.head .lamps{display:inline-flex;flex-direction:column;gap:5px;background:#0a0c10;border:1px solid #464a52;border-radius:9px;padding:6px}
+.head .lamps i{width:16px;height:16px;border-radius:50%;opacity:.18}
+.head .lamps i.on{opacity:1;box-shadow:0 0 12px currentColor}
+.head b{display:block;margin-top:6px;font-size:15px}
+.head span{font-size:12px;color:#dbe6f7}
+.q{margin-top:10px}
+.qh{display:flex;justify-content:space-between;gap:8px}
+.track{height:12px;border-radius:6px;background:rgba(0,0,0,.28);overflow:hidden;margin-top:6px}
+.track i{display:block;height:100%;width:0;background:var(--mark);border-radius:6px;transition:width .4s ease}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi{background:rgba(0,0,0,.24);border-radius:10px;padding:8px 10px}
+.kpi b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:#dbe6f7}
+.sync{margin:14px 2px 0;color:var(--mut);font-size:13px}
+.banner{display:none;margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#3a2326;border:1px solid #7a3b40}
+.banner.show{display:block}
+.views{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0;align-items:center}
+.views span{color:var(--mut);font-size:13px}
+.views button{padding:7px 13px;border-radius:999px;border:1px solid rgba(244,242,234,.35);background:#1c1e22;color:var(--paper);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.views button:hover{background:#2a2d33}
+.views button.act{background:var(--paper);color:#1c1e22;border-color:var(--paper)}
+@media(max-width:520px){.chip{font-size:12px;padding:5px 10px}.lg{display:none}.legend{font-size:12px;gap:6px 14px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body.embed .top,body.embed .rule,body.embed .banner,body.embed .colR,body.embed .views,body.embed .legend,body.embed .sync{display:none!important}
+body.embed .wrap{max-width:none;padding:0}
+body.embed .grid{display:block}
+body.embed .colL{position:static}
+body.embed .scene{border-radius:0;box-shadow:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Jumeau numérique du carrefour</h1>
+      <p class="sub">Les voitures viennent de SUMO. Les feux sont ceux de l'ESP32.</p>
+    </div>
+    <div class="pills">
+      <div class="pill live" id="live" role="status"><span class="dot"></span><span id="liveTxt">Connexion…</span></div>
+      <div class="pill" id="esp"><span class="dot"></span><span id="espTxt">ESP32</span></div>
+    </div>
+  </header>
+  <div class="rule"></div>
+  <div class="banner" id="banner" role="alert">La simulation ne répond plus. Elle est peut-être terminée : relancez la commande pour recommencer.</div>
+
+  <div class="grid">
+    <section class="colL">
+      <div class="scene" id="scene">
+        <canvas id="cv" width="800" height="600" role="img" aria-label="Carrefour en direct : voitures de la simulation et feux"></canvas>
+        <div class="chip tl" id="tchip"><span class="lg">Simulation SUMO · </span>t = <b id="t">0</b> s</div>
+        <div class="chip tr" id="mchip">Mode …</div>
+        <div class="zoom">
+          <button id="zin" aria-label="Zoom avant" title="Zoom avant">+</button>
+          <button id="zout" aria-label="Zoom arrière" title="Zoom arrière">−</button>
+          <button id="zall" class="w" title="Vue d'ensemble">Tout voir</button>
+        </div>
+      </div>
+      <div class="views" id="views" role="group" aria-label="Type de vue">
+        <span>Vue :</span>
+        <button data-v="reel" id="vreel" aria-pressed="false" hidden>Carte réelle (OSM)</button>
+        <button data-v="aerial" id="vaerial" class="act" aria-pressed="true">Aérienne</button>
+        <button data-v="plan" aria-pressed="false">Plan</button>
+        <button data-v="photo" id="vphoto" aria-pressed="false" hidden>Ma photo</button>
+      </div>
+      <div class="legend" aria-hidden="true">
+        <span><i style="background:#e8ecf3"></i>voiture qui roule</span>
+        <span><i style="background:#ff3b3b"></i>feux rouges allumés : elle freine ou attend</span>
+        <span>Échelle : <b id="scale">20 m</b></span>
+      </div>
+    </section>
+
+    <section class="colR">
+      <div class="sign">
+        <h2>Qui commande les feux ?</h2>
+        <div class="big" id="src">–</div>
+        <div class="mut" id="modeTxt"></div>
+      </div>
+
+      <div class="sign">
+        <h2 id="headsTitle">Feux de l'ESP32</h2>
+        <div class="mut" id="headsSub"></div>
+        <div class="heads" id="heads"></div>
+      </div>
+
+      <div class="sign">
+        <h2>Voitures en attente</h2>
+        <div class="mut">SUMO compte les voitures arrêtées et envoie ce nombre à l'ESP32.</div>
+        <div class="q"><div class="qh"><span>Axe 1 (feux A et C)</span><b id="f0">0</b></div><div class="track"><i id="b0"></i></div></div>
+        <div class="q"><div class="qh"><span>Axe 2 (feux B et D)</span><b id="f1">0</b></div><div class="track"><i id="b1"></i></div></div>
+      </div>
+
+      <div class="sign">
+        <h2>Indicateurs en direct</h2>
+        <div class="kpis">
+          <div class="kpi"><b id="k0">0</b><span>voitures dans le réseau</span></div>
+          <div class="kpi"><b id="k1">0</b><span>voitures sorties</span></div>
+          <div class="kpi"><b id="k2">–</b><span>attente moyenne</span></div>
+          <div class="kpi"><b id="k3">–</b><span>trajet moyen</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <p class="sync">Chaque seconde, les feux de l'ESP32 sont copiés dans SUMO, et les files d'attente de SUMO sont envoyées à l'ESP32.</p>
+</div>
+
+<script>
+if(/[?&]embed/.test(location.search))document.body.classList.add("embed");
+const $=id=>document.getElementById(id);
+const set=(id,t)=>{const e=$(id);t=String(t);if(e.textContent!==t)e.textContent=t;};
+const COL=["#ff4b3e","#ffa726","#27dc6e","#6b7280"];
+const NOM=["Rouge","Orange","Vert","Éteint"];
+const MODES={auto:"Automatique",smart:"Intelligent",manual:"Manuel",night:"Nuit",stop:"Stop",dqn:"DQN"};
+const CARC=["#eceff3","#c5cbd2","#2b2e34","#a82424","#244f94","#f4f4f4","#6c7279","#3f7048","#d8b54b","#8a9096"];
+const cv=$("cv"),ctx=cv.getContext("2d");
+let geo=null,E=null,prev=new Map(),cur=new Map(),tPrev=0,tCur=0,tLast=0,lastSimT=-1,lastChange=performance.now(),ok=false;
+let look="aerial",fondImg=null,fondW=200,aerial=null;
+let H=/[?&]embed/.test(location.search)?34:60;                        // demi-largeur visible, en mètres
+let CX=200,CY=200;
+const hash=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return Math.abs(h);};
+
+/* ---------- Données ---------- */
+async function loadGeo(){geo=await (await fetch("/api/geo",{cache:"no-store"})).json();}
+async function poll(){
+  try{
+    const r=await fetch("/api/etat",{cache:"no-store"});if(!r.ok)throw 0;
+    const d=await r.json();if(!d.veh)return;
+    const now=performance.now();
+    if(d.t!==lastSimT){lastSimT=d.t;lastChange=now;}
+    prev=cur;tPrev=tCur;cur=new Map();tCur=now;
+    for(const v of d.veh)cur.set(v[0],{x:v[1],y:v[2],a:v[3],v:v[4]});
+    E=d;ok=true;render(d);
+  }catch(e){ok=false;}
+}
+function modeLabel(d){
+  if(d.mode==="manual"&&/DQN/.test(d.source))return "Agent DQN";
+  const m=String(d.mode).replace("local-","");
+  return MODES[m]||m;
+}
+function render(d){
+  set("t",Math.round(d.t));
+  set("mchip","Mode "+modeLabel(d));
+  const sc=$("scene");sc.classList.toggle("night",d.mode==="night");sc.classList.toggle("stop",d.mode==="stop");
+  set("src",d.source);
+  set("modeTxt",d.esp?(d.esp.connecte?"Mode de l'ESP32 : "+(MODES[d.esp.mode]||d.esp.mode)+(/DQN/.test(d.source)?". L'agent DQN choisit l'axe au vert, l'ESP32 gère l'orange et le tout rouge.":"."):"ESP32 injoignable : les feux de SUMO restent au rouge."):"Pas d'ESP32 : les feux sont calculés par le programme Python.");
+  const e=$("esp");e.classList.toggle("on",!!(d.esp&&d.esp.connecte));
+  set("espTxt",d.esp?(d.esp.connecte?"ESP32 connecté ("+d.esp.ip+")":"ESP32 injoignable ("+d.esp.ip+")"):"Sans ESP32");
+  // feux
+  const real=d.esp&&d.esp.connecte&&d.esp.l?d.esp.l:d.codes;
+  set("headsTitle",d.esp&&d.esp.connecte?"Feux réels de l'ESP32":"Feux simulés");
+  set("headsSub",d.esp&&d.esp.connecte?"État lu sur la carte, à l'instant.":"Aucune carte reliée.");
+  const names=[["A",0],["B",1],["C",0],["D",1]];
+  if($("heads").children.length!==4){
+    $("heads").innerHTML=names.map(([n])=>`<div class="head"><div class="lamps"><i style="color:${COL[0]};background:${COL[0]}"></i><i style="color:${COL[1]};background:${COL[1]}"></i><i style="color:${COL[2]};background:${COL[2]}"></i></div><b>${n}</b><span></span></div>`).join("");
+  }
+  names.forEach(([n,ax],i)=>{
+    const c=real[ax],h=$("heads").children[i],l=h.querySelectorAll("i");
+    for(let k=0;k<3;k++)l[k].classList.toggle("on",(k===0&&c===0)||(k===1&&c===1)||(k===2&&c===2));
+    set_(h.querySelector("span"),c===3?"Éteint":NOM[c]);
+  });
+  // files
+  for(let a=0;a<2;a++){set("f"+a,d.files[a]+" voiture"+(d.files[a]>1?"s":""));$("b"+a).style.width=Math.min(100,d.files[a]/20*100)+"%";}
+  // indicateurs
+  const s=d.stats;
+  set("k0",s.dans_reseau);set("k1",s.sortis);
+  set("k2",s.sortis?s.attente_moy.toFixed(1).replace(".",",")+" s":"–");
+  set("k3",s.sortis?s.trajet_moy.toFixed(0)+" s":"–");
+}
+function set_(e,t){if(e.textContent!==t)e.textContent=t;}
+
+
+/* ---------- Vue aérienne générée (sans image) ---------- */
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const AR=130,APX=7;
+function buildAerial(){
+  const N=2*AR*APX,c=document.createElement("canvas");c.width=c.height=N;
+  const g=c.getContext("2d");
+  g.setTransform(APX,0,0,-APX,AR*APX,AR*APX);          // mètres autour du carrefour, y vers le nord
+  const r=rng(11),rn=(a,b)=>a+(b-a)*r(),pick=a=>a[Math.floor(r()*a.length)];
+  const R=(x0,y0,x1,y1)=>g.fillRect(x0,y0,x1-x0,y1-y0);
+  const hw=geo.largeur;                                  // demi-largeur de la route
+  const overlap=(a,b,m)=>a.x0-m<b.x1&&a.x1+m>b.x0&&a.y0-m<b.y1&&a.y1+m>b.y0;
+
+  // herbe : fond, taches, grain
+  g.fillStyle="#59783f";R(-AR,-AR,AR,AR);
+  const verts=["#4d6e36","#66864a","#6f8f4c","#5a7a3d","#7a9654","#52703a"];
+  for(let i=0;i<7000;i++){g.globalAlpha=rn(.07,.2);g.fillStyle=pick(verts);g.beginPath();g.arc(rn(-AR,AR),rn(-AR,AR),rn(1.2,7),0,7);g.fill();}
+  g.globalAlpha=1;
+  for(let i=0;i<60000;i++){g.fillStyle=r()<.5?"rgba(0,0,0,.10)":"rgba(255,255,255,.07)";g.fillRect(rn(-AR,AR),rn(-AR,AR),.14,.14);}
+  // pelouse tondue le long des routes
+  g.fillStyle="rgba(138,176,92,.5)";R(-AR,-13,AR,13);R(-13,-AR,13,AR);
+
+  // parking (nord-est) avec voitures garées
+  const park={x0:17,y0:15,x1:66,y1:47};
+  g.fillStyle="#46494e";R(park.x0,park.y0,park.x1,park.y1);
+  g.fillStyle="rgba(255,255,255,.07)";for(let i=0;i<5000;i++)g.fillRect(rn(park.x0,park.x1),rn(park.y0,park.y1),.12,.12);
+  g.strokeStyle="rgba(240,240,235,.75)";g.lineWidth=.14;
+  const rows=[[18.5,23],[26.5,31],[34.5,39],[42,46.2]];
+  const colors=["#eceff3","#c5cbd2","#2b2e34","#a82424","#244f94","#f4f4f4","#6c7279","#8a9096","#d8b54b"];
+  g.beginPath();
+  for(const [ya,yb] of rows){for(let x=park.x0+1;x<=park.x1-.5;x+=2.7){g.moveTo(x,ya);g.lineTo(x,yb);}}
+  g.stroke();
+  for(const [ya,yb] of rows){for(let x=park.x0+1;x<park.x1-3;x+=2.7){
+    if(r()<.62){const cx=x+1.35,cy=(ya+yb)/2;g.fillStyle="rgba(0,0,0,.3)";R(cx-.95+.35,cy-2.2-.35,cx+.95+.35,cy+2.2-.35);
+      g.fillStyle=pick(colors);g.beginPath();g.roundRect?g.roundRect(cx-.95,cy-2.2,1.9,4.4,.4):g.rect(cx-.95,cy-2.2,1.9,4.4);g.fill();
+      g.fillStyle="rgba(20,30,45,.8)";R(cx-.7,cy-.9,cx+.7,cy+.5);}
+  }}
+
+  // bâtiments
+  const bats=[park];
+  const roofs=["#8e9196","#a5624c","#cbc8bf","#70757b","#7d5b4a","#9a9a96"];
+  for(let t=0;t<400&&bats.length<16;t++){
+    const w=rn(14,36),h=rn(11,26),x0=rn(-AR+6,AR-w-6),y0=rn(-AR+6,AR-h-6);
+    const b={x0,y0,x1:x0+w,y1:y0+h};
+    if(Math.abs(x0)<17&&x0+w>-17||Math.abs(y0)<17&&y0+h>-17)continue;           // pas sur les routes
+    if(x0<17&&x0+w>-17||y0<17&&y0+h>-17)continue;
+    if(bats.some(o=>overlap(b,o,6)))continue;
+    b.c=pick(roofs);bats.push(b);
+  }
+  for(const b of bats.slice(1)){
+    g.fillStyle="rgba(0,0,0,.3)";R(b.x0+3.2,b.y0-3.2,b.x1+3.2,b.y1-3.2);
+    g.fillStyle=b.c;R(b.x0,b.y0,b.x1,b.y1);
+    g.fillStyle="rgba(255,255,255,.12)";R(b.x0,b.y1-1,b.x1,b.y1);R(b.x0,b.y0,b.x0+1,b.y1);
+    g.fillStyle="rgba(0,0,0,.16)";R(b.x0,b.y0,b.x1,b.y0+.9);R(b.x1-.9,b.y0,b.x1,b.y1);
+    g.strokeStyle="rgba(0,0,0,.2)";g.lineWidth=.2;g.strokeRect(b.x0+1.4,b.y0+1.4,b.x1-b.x0-2.8,b.y1-b.y0-2.8);
+    for(let k=0;k<3;k++){const ax=rn(b.x0+3,b.x1-5),ay=rn(b.y0+3,b.y1-5);g.fillStyle="#d8dadd";R(ax,ay,ax+2,ay+1.6);g.fillStyle="rgba(0,0,0,.25)";R(ax+2,ay-.5,ax+2.5,ay+1.1);}
+  }
+
+  // trottoirs (croix + carrés aux coins)
+  const sw=hw+2.6;
+  g.fillStyle="#b9b6ac";R(-AR,-sw,AR,sw);R(-sw,-AR,sw,AR);R(-(7.2+2.6),-(7.2+2.6),7.2+2.6,7.2+2.6);
+  g.strokeStyle="#8d8a81";g.lineWidth=.22;
+  g.beginPath();g.moveTo(-AR,sw);g.lineTo(-sw,sw);g.lineTo(-sw,AR);g.moveTo(AR,sw);g.lineTo(sw,sw);g.lineTo(sw,AR);
+  g.moveTo(-AR,-sw);g.lineTo(-sw,-sw);g.lineTo(-sw,-AR);g.moveTo(AR,-sw);g.lineTo(sw,-sw);g.lineTo(sw,-AR);g.stroke();
+
+  // chaussée
+  g.fillStyle="#3a3c40";R(-AR,-hw,AR,hw);R(-hw,-AR,hw,AR);
+  g.beginPath();geo.jonction.forEach((q,i)=>{const x=q[0]-CX,y=q[1]-CY;i?g.lineTo(x,y):g.moveTo(x,y);});g.closePath();g.fill();
+  g.fillStyle="rgba(255,255,255,.06)";for(let i=0;i<30000;i++){const a=r()<.5;g.fillRect(a?rn(-AR,AR):rn(-hw,hw),a?rn(-hw,hw):rn(-AR,AR),.12,.12);}
+  g.fillStyle="rgba(0,0,0,.10)";                         // traces de roues
+  for(const o of [-2.3,-.9,.9,2.3]){R(-AR,o-.35,AR,o+.35);R(o-.35,-AR,o+.35,AR);}
+  g.fillStyle="#3a3c40";R(-7.2,-7.2,7.2,7.2);g.beginPath();geo.jonction.forEach((q,i)=>{const x=q[0]-CX,y=q[1]-CY;i?g.lineTo(x,y):g.moveTo(x,y);});g.closePath();g.fill();
+  // marquages
+  g.fillStyle="#e3b923";
+  R(-AR,-.28,-8,-.1);R(-AR,.1,-8,.28);R(8,-.28,AR,-.1);R(8,.1,AR,.28);
+  R(-.28,-AR,-.1,-8);R(.1,-AR,.28,-8);R(-.28,8,-.1,AR);R(.1,8,.28,AR);
+  g.fillStyle="rgba(240,240,235,.85)";
+  R(-AR,-hw+.2,-9,-hw+.35);R(-AR,hw-.35,-9,hw-.2);R(9,-hw+.2,AR,-hw+.35);R(9,hw-.35,AR,hw-.2);
+  R(-hw+.2,-AR,-hw+.35,-9);R(hw-.35,-AR,hw-.2,-9);R(-hw+.2,9,-hw+.35,AR);R(hw-.35,9,hw-.2,AR);
+  // passages piétons (dans la bouche du carrefour) et lignes d'arrêt
+  for(let k=0;k<4;k++){
+    g.save();g.rotate(k*Math.PI/2);
+    g.fillStyle="rgba(240,240,235,.88)";
+    for(let x=-hw+.4;x<hw-.3;x+=1){R(x,4.1,x+.5,6.9);}
+    R(0,7.25,hw,7.65);                                    // ligne d'arrêt (voie qui arrive, côté droit)
+    g.restore();
+  }
+
+  // arbres : alignement le long des trottoirs + bosquets
+  const trees=[];
+  const libre=(x,y,m)=>Math.abs(x)>sw+m&&Math.abs(y)>sw+m&&!bats.some(b=>x>b.x0-m&&x<b.x1+m&&y>b.y0-m&&y<b.y1+m);
+  for(const s of [-1,1])for(let d=14;d<AR-4;d+=rn(8,13)){
+    const o=sw+rn(1.6,2.6);
+    for(const [x,y] of [[s*o,s*d],[-s*o,s*d],[s*d,s*o],[s*d,-s*o]]){
+      if(r()<.8&&!bats.some(b=>x>b.x0-2&&x<b.x1+2&&y>b.y0-2&&y<b.y1+2)&&!(x>park.x0&&x<park.x1&&y>park.y0&&y<park.y1))trees.push([x,y,rn(2.1,3.6)]);
+    }
+  }
+  for(let i=0;i<70;i++){const x=rn(-AR+4,AR-4),y=rn(-AR+4,AR-4);if(libre(x,y,4)&&!(x>park.x0-3&&x<park.x1+3&&y>park.y0-3&&y<park.y1+3))trees.push([x,y,rn(2.4,4.8)]);}
+  for(const [x,y,rad] of trees){g.fillStyle="rgba(0,0,0,.26)";g.beginPath();g.arc(x+rad*.7,y-rad*.7,rad,0,7);g.fill();}
+  for(const [x,y,rad] of trees){
+    const gr=g.createRadialGradient(x-rad*.3,y+rad*.3,rad*.1,x,y,rad);
+    gr.addColorStop(0,pick(["#6f9a4a","#78a24f","#628f42"]));gr.addColorStop(1,"#2d5124");
+    g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();
+    g.fillStyle="rgba(20,50,15,.28)";
+    for(let k=0;k<5;k++){g.beginPath();g.arc(x+rn(-rad,rad)*.6,y+rn(-rad,rad)*.6,rad*rn(.15,.3),0,7);g.fill();}
+  }
+  aerial=c;
+}
+function drawAerial(V){
+  ctx.fillStyle="#59783f";ctx.fillRect(0,0,V.w,V.h);
+  if(!aerial)return;
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  ctx.drawImage(aerial,V.X(CX-AR),V.Y(CY+AR),2*AR*V.s,2*AR*V.s);
+}
+/* ---------- Carte réelle : bâtiments et voies venus d'OpenStreetMap ---------- */
+const PCOL={sol:"#262c31",vert:"#2f4b30",eau:"#24445e",parking:"#31363c",bat:"#5d6168"};
+function drawReel(V){
+  ctx.fillStyle="#1d2226";ctx.fillRect(0,0,V.w,V.h);
+  for(const q of geo.polys){
+    poly(V,q.p,true);ctx.fillStyle=PCOL[q.k]||PCOL.sol;ctx.fill();
+    if(q.k==="bat"){ctx.strokeStyle="#777c84";ctx.lineWidth=1;ctx.stroke();}
+  }
+  ctx.lineCap="butt";ctx.lineJoin="round";
+  ctx.strokeStyle="#15181b";
+  for(const v of geo.voies){poly(V,v.p,false);ctx.lineWidth=(v.w+.8)*V.s;ctx.stroke();}
+  ctx.fillStyle="#3b3f45";
+  for(const q of geo.jonctions){poly(V,q,true);ctx.fill();}
+  for(const v of geo.voies){poly(V,v.p,false);ctx.strokeStyle=v.t?"#8d8f8c":"#3b3f45";ctx.lineWidth=v.w*V.s;ctx.stroke();}
+}
+function drawPhoto(V){
+  ctx.fillStyle="#101418";ctx.fillRect(0,0,V.w,V.h);
+  if(!fondImg||!fondImg.complete||!fondImg.naturalWidth)return;
+  const fh=fondW*fondImg.naturalHeight/fondImg.naturalWidth,rot=(geo.fond.rotation||0)*Math.PI/180;
+  ctx.save();ctx.translate(V.X(CX),V.Y(CY));ctx.rotate(-rot);
+  ctx.drawImage(fondImg,-fondW*V.s/2,-fh*V.s/2,fondW*V.s,fh*V.s);ctx.restore();
+}
+function setLook(v){
+  look=v;
+  document.querySelectorAll("#views button").forEach(b=>{const a=b.dataset.v===v;b.classList.toggle("act",a);b.setAttribute("aria-pressed",a);});
+}
+
+/* ---------- Dessin ---------- */
+function fit(){
+  const dpr=window.devicePixelRatio||1,w=cv.clientWidth||800,h=cv.clientHeight||600;
+  cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
+}
+window.addEventListener("resize",fit);fit();
+function view(){
+  const w=cv.width,h=cv.height,s=w/(2*H);
+  return {w,h,s,X:x=>w/2+(x-CX)*s,Y:y=>h/2-(y-CY)*s};
+}
+function poly(V,pts,close){
+  ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(V.X(p[0]),V.Y(p[1])):ctx.moveTo(V.X(p[0]),V.Y(p[1])));
+  if(close)ctx.closePath();
+}
+function rr(x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);}
+
+function drawGround(V){
+  ctx.fillStyle="#12161a";ctx.fillRect(0,0,V.w,V.h);
+  // quadrillage tous les 10 m : donne l'échelle
+  ctx.strokeStyle="rgba(244,242,234,.045)";ctx.lineWidth=1;
+  const x0=Math.floor((CX-H)/10)*10,x1=CX+H,yv=H*V.h/V.w,y0=Math.floor((CY-yv)/10)*10,y1=CY+yv;
+  ctx.beginPath();
+  for(let x=x0;x<=x1;x+=10){ctx.moveTo(V.X(x),0);ctx.lineTo(V.X(x),V.h);}
+  for(let y=y0;y<=y1;y+=10){ctx.moveTo(0,V.Y(y));ctx.lineTo(V.w,V.Y(y));}
+  ctx.stroke();
+}
+function drawRoads(V){
+  const lw=geo.largeur*V.s;
+  ctx.lineCap="butt";ctx.lineJoin="round";
+  ctx.strokeStyle="#23262b";ctx.lineWidth=lw+Math.max(3,V.s*.7);
+  for(const r of geo.routes){poly(V,r,false);ctx.stroke();}
+  poly(V,geo.jonction,true);ctx.fillStyle="#23262b";ctx.fill();ctx.stroke();
+  ctx.strokeStyle="#34373d";ctx.lineWidth=lw;
+  for(const r of geo.routes){poly(V,r,false);ctx.stroke();}
+  poly(V,geo.jonction,true);ctx.fillStyle="#34373d";ctx.fill();
+  // ligne jaune centrale (sans traverser le carrefour)
+  ctx.strokeStyle="rgba(245,197,24,.8)";ctx.lineWidth=Math.max(1.5,V.s*.25);ctx.setLineDash([V.s*3,V.s*3]);
+  const n=geo.noeuds,gap=9;
+  if(!n||!n.N){ctx.setLineDash([]);return;}
+  ctx.beginPath();
+  for(const k of ["N","S"]){const y=n[k][1]>CY?CY+gap:CY-gap;ctx.moveTo(V.X(n[k][0]),V.Y(n[k][1]));ctx.lineTo(V.X(n[k][0]),V.Y(y));}
+  for(const k of ["E","W"]){const x=n[k][0]>CX?CX+gap:CX-gap;ctx.moveTo(V.X(n[k][0]),V.Y(n[k][1]));ctx.lineTo(V.X(x),V.Y(n[k][1]));}
+  ctx.stroke();ctx.setLineDash([]);
+}
+function lightColor(ax){
+  if(!E)return "#6b7280";
+  const c=E.codes[ax];
+  return COL[c===undefined?3:c];
+}
+function drawLights(V){
+  for(const a of geo.approches){
+    const c=E?E.codes[a.axe]:3,col=COL[c===undefined?3:c];
+    const dx=a.dir[0],dy=a.dir[1],rx=dy,ry=-dx,hw=(a.larg||geo.largeur)/2;
+    const cxl=a.fin[0],cyl=a.fin[1];
+    // ligne d'arrêt colorée
+    ctx.strokeStyle=col;ctx.lineWidth=Math.max(3,V.s*.9);ctx.lineCap="butt";
+    ctx.shadowColor=col;ctx.shadowBlur=c===3?0:14;
+    ctx.beginPath();ctx.moveTo(V.X(cxl-rx*hw),V.Y(cyl-ry*hw));ctx.lineTo(V.X(cxl+rx*hw),V.Y(cyl+ry*hw));ctx.stroke();
+    ctx.shadowBlur=0;
+    // boîtier du feu, à droite de la route, un peu avant la ligne
+    const px=V.X(cxl-dx*3+rx*(hw+3.2)),py=V.Y(cyl-dy*3+ry*(hw+3.2));
+    const w=Math.max(11,V.s*2.4),h=w*2.7;
+    ctx.fillStyle="#0a0c10";rr(px-w/2,py-h/2,w,h,w*.35);ctx.fill();
+    ctx.strokeStyle="#464a52";ctx.lineWidth=1.2;rr(px-w/2,py-h/2,w,h,w*.35);ctx.stroke();
+    const order=[0,1,2];
+    order.forEach((t,j)=>{
+      const lx=px,ly=py-h/2+h*(.2+.3*j),on=(t===c);
+      ctx.globalAlpha=on?1:.2;ctx.fillStyle=COL[t];
+      if(on){ctx.shadowColor=COL[t];ctx.shadowBlur=16;}
+      ctx.beginPath();ctx.arc(lx,ly,w*.3,0,7);ctx.fill();ctx.shadowBlur=0;ctx.globalAlpha=1;
+    });
+    ctx.fillStyle="#dbe6f7";ctx.font="bold "+Math.max(10,V.s*1.9)+"px Bahnschrift,Segoe UI,sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="top";ctx.fillText(a.feu,px,py+h/2+3);
+  }
+}
+function ang(a,b,f){let d=((b-a+540)%360)-180;return a+d*f;}
+function drawCars(V,now){
+  const span=Math.max(60,tCur-tPrev),f=Math.min(1,Math.max(0,(now-tCur)/span));
+  const L=4.5*V.s,Wd=1.8*V.s;
+  for(const [id,c] of cur){
+    const p=prev.get(id);
+    let x=c.x,y=c.y,a=c.a;
+    if(p){x=p.x+(c.x-p.x)*f;y=p.y+(c.y-p.y)*f;a=ang(p.a,c.a,f);}
+    const r=a*Math.PI/180,dx=Math.sin(r),dy=Math.cos(r);
+    const cx=V.X(x-dx*2.25),cy=V.Y(y-dy*2.25);                // SUMO donne l'avant : on recule d'une demi-longueur
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(Math.atan2(-dy,dx));
+    ctx.fillStyle="rgba(0,0,0,.38)";rr(-L/2+V.s*.45,-Wd/2+V.s*.55,L,Wd,L*.18);ctx.fill();
+    ctx.fillStyle=CARC[hash(id)%CARC.length];rr(-L/2,-Wd/2,L,Wd,L*.18);ctx.fill();
+    ctx.fillStyle="rgba(20,30,45,.85)";rr(-L*.12,-Wd/2+Wd*.14,L*.34,Wd*.72,Wd*.15);ctx.fill();
+    const slow=c.v<1.2;
+    ctx.fillStyle=slow?"#ff3b3b":"#7a1d1d";
+    ctx.fillRect(-L/2,-Wd/2+Wd*.08,Math.max(2,L*.07),Wd*.22);ctx.fillRect(-L/2,Wd/2-Wd*.3,Math.max(2,L*.07),Wd*.22);
+    ctx.fillStyle="#fff6c9";
+    ctx.fillRect(L/2-Math.max(2,L*.07),-Wd/2+Wd*.08,Math.max(2,L*.07),Wd*.22);ctx.fillRect(L/2-Math.max(2,L*.07),Wd/2-Wd*.3,Math.max(2,L*.07),Wd*.22);
+    ctx.restore();
+  }
+}
+function drawScale(V){
+  const m=H>140?50:(H>70?20:10),len=m*V.s,x=V.w*.04,y=V.h-V.h*.06;
+  ctx.strokeStyle="#f4f2ea";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+len,y);ctx.moveTo(x,y-6);ctx.lineTo(x,y+6);ctx.moveTo(x+len,y-6);ctx.lineTo(x+len,y+6);ctx.stroke();
+  set("scale",m+" m");
+  // boussole
+  ctx.fillStyle="rgba(244,242,234,.75)";ctx.font="bold 14px Bahnschrift,Segoe UI,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText("N ↑",V.w*.06,V.h*.16);
+}
+function frame(now){
+  if(geo){
+    const V=view();
+    ctx.setTransform(1,0,0,1,0,0);
+    if(look==="photo")drawPhoto(V);
+    else if(look==="reel")drawReel(V);
+    else if(look==="aerial"&&!geo.reel){if(!aerial)buildAerial();drawAerial(V);}
+    else{drawGround(V);drawRoads(V);}
+    if(E&&E.mode==="night"){/* feux clignotants : les codes viennent déjà de l'ESP32 */}
+    drawCars(V,now);drawLights(V);drawScale(V);
+  }
+  // état « en direct » : la simulation avance-t-elle encore ?
+  const vivant=ok&&performance.now()-lastChange<3000;
+  $("live").classList.toggle("on",vivant);
+  set("liveTxt",vivant?"EN DIRECT":(ok?"Simulation à l'arrêt":"Pas de connexion"));
+  $("banner").classList.toggle("show",!vivant&&E!==null);
+  requestAnimationFrame(frame);
+}
+$("zin").onclick=()=>{H=Math.max(20,H/1.3);};
+const HMAX=()=>geo&&geo.reel?240:125;
+$("zout").onclick=()=>{H=Math.min(HMAX(),H*1.3);};
+$("zall").onclick=()=>{H=H>100?(geo&&geo.reel?40:60):HMAX();$("zall").textContent=H>100?"Zoom":"Tout voir";};
+document.querySelectorAll("#views button").forEach(b=>b.onclick=()=>setLook(b.dataset.v));
+(async()=>{try{await loadGeo();
+  if(geo.centre){CX=geo.centre[0];CY=geo.centre[1];}
+  if(geo.fond&&geo.fond.present){fondW=geo.fond.largeur;fondImg=new Image();fondImg.src="/fond";$("vphoto").hidden=false;setLook("photo");}
+  if(geo.reel){$("vreel").hidden=false;$("vaerial").hidden=true;setLook("reel");if(!/[?&]embed/.test(location.search))H=60;}
+}catch(e){}setInterval(poll,100);poll();requestAnimationFrame(frame);})();
+</script>
+</body>
+</html>

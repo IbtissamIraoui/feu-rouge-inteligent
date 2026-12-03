@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Trafic estimé d'El Jadida : heure de pointe entre 600 s et 1800 s. Généré par gen_trafic.py -->
+<routes>
+    <vType id="voiture" vClass="passenger" accel="2.6" decel="4.5" length="4.5" minGap="2.5" maxSpeed="13.89" sigma="0.5" color="1,0.85,0.1"/>
+    <vType id="moto" vClass="motorcycle" accel="3.5" decel="5.0" length="2.2" width="0.8" minGap="1.0" maxSpeed="15" sigma="0.6" color="0.9,0.2,0.2"/>
+    <vType id="camion" vClass="truck" accel="1.4" decel="4.0" length="9" width="2.5" minGap="3.0" maxSpeed="11" sigma="0.4" color="0.9,0.9,0.9"/>
+    <vTypeDistribution id="mix">
+        <vType id="mix_v" probability="0.80" vClass="passenger" accel="2.6" decel="4.5" length="4.5" minGap="2.5" maxSpeed="13.89" sigma="0.5"/>
+        <vType id="mix_m" probability="0.15" vClass="motorcycle" accel="3.5" decel="5.0" length="2.2" width="0.8" minGap="1.0" maxSpeed="15" sigma="0.6" color="0.9,0.2,0.2"/>
+        <vType id="mix_c" probability="0.05" vClass="truck" accel="1.4" decel="4.0" length="9" width="2.5" minGap="3.0" maxSpeed="11" sigma="0.4" color="0.9,0.9,0.9"/>
+    </vTypeDistribution>
+
+    <route id="N_vers_S" edges="N2C C2S"/>
+    <route id="S_vers_N" edges="S2C C2N"/>
+    <route id="E_vers_W" edges="E2C C2W"/>
+    <route id="W_vers_E" edges="W2C C2E"/>
+    <route id="N_vers_W" edges="N2C C2W"/>
+    <route id="S_vers_E" edges="S2C C2E"/>
+    <route id="E_vers_N" edges="E2C C2N"/>
+    <route id="W_vers_S" edges="W2C C2S"/>
+    <route id="N_vers_E" edges="N2C C2E"/>
+    <route id="S_vers_W" edges="S2C C2W"/>
+    <route id="E_vers_S" edges="E2C C2S"/>
+    <route id="W_vers_N" edges="W2C C2N"/>
+
+    <flow id="f_N_vers_S_0" type="mix" route="N_vers_S" begin="0" end="600" period="exp(0.13889)"/>
+    <flow id="f_S_vers_N_0" type="mix" route="S_vers_N" begin="0" end="600" period="exp(0.12500)"/>
+    <flow id="f_E_vers_W_0" type="mix" route="E_vers_W" begin="0" end="600" period="exp(0.06111)"/>
+    <flow id="f_W_vers_E_0" type="mix" route="W_vers_E" begin="0" end="600" period="exp(0.05556)"/>
+    <flow id="f_N_vers_W_0" type="mix" route="N_vers_W" begin="0" end="600" period="exp(0.02222)"/>
+    <flow id="f_S_vers_E_0" type="mix" route="S_vers_E" begin="0" end="600" period="exp(0.01944)"/>
+    <flow id="f_E_vers_N_0" type="mix" route="E_vers_N" begin="0" end="600" period="exp(0.01667)"/>
+    <flow id="f_W_vers_S_0" type="mix" route="W_vers_S" begin="0" end="600" period="exp(0.01528)"/>
+    <flow id="f_N_vers_E_0" type="mix" route="N_vers_E" begin="0" end="600" period="exp(0.01111)"/>
+    <flow id="f_S_vers_W_0" type="mix" route="S_vers_W" begin="0" end="600" period="exp(0.00972)"/>
+    <flow id="f_E_vers_S_0" type="mix" route="E_vers_S" begin="0" end="600" period="exp(0.00833)"/>
+    <flow id="f_W_vers_N_0" type="mix" route="W_vers_N" begin="0" end="600" period="exp(0.00833)"/>
+    <flow id="f_N_vers_S_600" type="mix" route="N_vers_S" begin="600" end="1800" period="exp(0.23611)"/>
+    <flow id="f_S_vers_N_600" type="mix" route="S_vers_N" begin="600" end="1800" period="exp(0.21250)"/>
+    <flow id="f_E_vers_W_600" type="mix" route="E_vers_W" begin="600" end="1800" period="exp(0.10389)"/>
+    <flow id="f_W_vers_E_600" type="mix" route="W_vers_E" begin="600" end="1800" period="exp(0.09444)"/>
+    <flow id="f_N_vers_W_600" type="mix" route="N_vers_W" begin="600" end="1800" period="exp(0.03778)"/>
+    <flow id="f_S_vers_E_600" type="mix" route="S_vers_E" begin="600" end="1800" period="exp(0.03306)"/>
+    <flow id="f_E_vers_N_600" type="mix" route="E_vers_N" begin="600" end="1800" period="exp(0.02833)"/>
+    <flow id="f_W_vers_S_600" type="mix" route="W_vers_S" begin="600" end="1800" period="exp(0.02597)"/>
+    <flow id="f_N_vers_E_600" type="mix" route="N_vers_E" begin="600" end="1800" period="exp(0.01889)"/>
+    <flow id="f_S_vers_W_600" type="mix" route="S_vers_W" begin="600" end="1800" period="exp(0.01653)"/>
+    <flow id="f_E_vers_S_600" type="mix" route="E_vers_S" begin="600" end="1800" period="exp(0.01417)"/>
+    <flow id="f_W_vers_N_600" type="mix" route="W_vers_N" begin="600" end="1800" period="exp(0.01417)"/>
+    <flow id="f_N_vers_S_1800" type="mix" route="N_vers_S" begin="1800" end="2400" period="exp(0.16667)"/>
+    <flow id="f_S_vers_N_1800" type="mix" route="S_vers_N" begin="1800" end="2400" period="exp(0.15000)"/>
+    <flow id="f_E_vers_W_1800" type="mix" route="E_vers_W" begin="1800" end="2400" period="exp(0.07333)"/>
+    <flow id="f_W_vers_E_1800" type="mix" route="W_vers_E" begin="1800" end="2400" period="exp(0.06667)"/>
+    <flow id="f_N_vers_W_1800" type="mix" route="N_vers_W" begin="1800" end="2400" period="exp(0.02667)"/>
+    <flow id="f_S_vers_E_1800" type="mix" route="S_vers_E" begin="1800" end="2400" period="exp(0.02333)"/>
+    <flow id="f_E_vers_N_1800" type="mix" route="E_vers_N" begin="1800" end="2400" period="exp(0.02000)"/>
+    <flow id="f_W_vers_S_1800" type="mix" route="W_vers_S" begin="1800" end="2400" period="exp(0.01833)"/>
+    <flow id="f_N_vers_E_1800" type="mix" route="N_vers_E" begin="1800" end="2400" period="exp(0.01333)"/>
+    <flow id="f_S_vers_W_1800" type="mix" route="S_vers_W" begin="1800" end="2400" period="exp(0.01167)"/>
+    <flow id="f_E_vers_S_1800" type="mix" route="E_vers_S" begin="1800" end="2400" period="exp(0.01000)"/>
+    <flow id="f_W_vers_N_1800" type="mix" route="W_vers_N" begin="1800" end="2400" period="exp(0.01000)"/>
+    <flow id="f_N_vers_S_2400" type="mix" route="N_vers_S" begin="2400" end="7200" period="exp(0.12500)"/>
+    <flow id="f_S_vers_N_2400" type="mix" route="S_vers_N" begin="2400" end="7200" period="exp(0.11250)"/>
+    <flow id="f_E_vers_W_2400" type="mix" route="E_vers_W" begin="2400" end="7200" period="exp(0.05500)"/>
+    <flow id="f_W_vers_E_2400" type="mix" route="W_vers_E" begin="2400" end="7200" period="exp(0.05000)"/>
+    <flow id="f_N_vers_W_2400" type="mix" route="N_vers_W" begin="2400" end="7200" period="exp(0.02000)"/>
+    <flow id="f_S_vers_E_2400" type="mix" route="S_vers_E" begin="2400" end="7200" period="exp(0.01750)"/>
+    <flow id="f_E_vers_N_2400" type="mix" route="E_vers_N" begin="2400" end="7200" period="exp(0.01500)"/>
+    <flow id="f_W_vers_S_2400" type="mix" route="W_vers_S" begin="2400" end="7200" period="exp(0.01375)"/>
+    <flow id="f_N_vers_E_2400" type="mix" route="N_vers_E" begin="2400" end="7200" period="exp(0.01000)"/>
+    <flow id="f_S_vers_W_2400" type="mix" route="S_vers_W" begin="2400" end="7200" period="exp(0.00875)"/>
+    <flow id="f_E_vers_S_2400" type="mix" route="E_vers_S" begin="2400" end="7200" period="exp(0.00750)"/>
+    <flow id="f_W_vers_N_2400" type="mix" route="W_vers_N" begin="2400" end="7200" period="exp(0.00750)"/>
+</routes>

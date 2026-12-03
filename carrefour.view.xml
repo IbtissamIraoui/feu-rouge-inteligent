@@ -1,0 +1,13 @@
+<viewsettings>
+    <scheme name="real world">
+        <background backgroundColor="150,160,150" showGrid="0"/>
+        <edges laneEdgeMode="0" laneShowBorders="1" showLinkDecals="1" showRails="1" widthExaggeration="1"/>
+        <vehicles vehicleMode="0" vehicleQuality="2" showBlinker="1" vehicleSize.minSize="0" vehicleSize.exaggeration="1"/>
+        <junctions junctionMode="0" drawLinkJunctionIndex="0" showLane2Lane="0" tlsSize="0"/>
+        <polys polySize.exaggeration="1"/>
+    </scheme>
+    <delay value="60"/>
+    <viewport zoom="450" x="0" y="0"/>
+    <!-- Photo satellite : mettre fond.png dans ce dossier ; LARGEUR = largeur réelle en mètres de la photo -->
+    <decal file="fond.png" centerX="0" centerY="0" centerZ="0" width="56.5" height="56.5" rotation="0" layer="-1" screenRelative="0"/>
+</viewsettings>

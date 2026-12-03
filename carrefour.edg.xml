@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Nom des routes : N2C = du nord vers le centre ; C2N = du centre vers le nord, etc. -->
+<!-- Axe 1 = routes Nord-Sud (feux A et D) ; Axe 2 = routes Est-Ouest (feux B et C)     -->
+<edges>
+    <edge id="N2C" from="N" to="C" numLanes="2" speed="13.89" width="3.8"/>
+    <edge id="C2N" from="C" to="N" numLanes="2" speed="13.89" width="3.8"/>
+    <edge id="S2C" from="S" to="C" numLanes="2" speed="13.89" width="3.8"/>
+    <edge id="C2S" from="C" to="S" numLanes="2" speed="13.89" width="3.8"/>
+    <edge id="E2C" from="E" to="C" numLanes="2" speed="13.89" width="3.8"/>
+    <edge id="C2E" from="C" to="E" numLanes="2" speed="13.89" width="3.8"/>
+    <edge id="W2C" from="W" to="C" numLanes="2" speed="13.89" width="3.8"/>
+    <edge id="C2W" from="C" to="W" numLanes="2" speed="13.89" width="3.8"/>
+</edges>

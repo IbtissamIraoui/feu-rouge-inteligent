@@ -1,0 +1,6 @@
+<viewsettings>
+    <scheme name="real world"/>
+    <delay value="60"/>
+    <viewport zoom="420" x="952.0" y="914.1"/>
+    <decal file="fond_reel.png" centerX="952.03" centerY="914.06" centerZ="0" width="56.5" height="56.5" rotation="0" layer="-0.5"/>
+</viewsettings>

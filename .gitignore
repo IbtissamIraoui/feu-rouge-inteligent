@@ -1,0 +1,25 @@
+# Identifiants Wi-Fi de l'ESP32 (modèle publié : carrefour_esp32/secrets.example.h)
+carrefour_esp32/secrets.h
+
+# Captures d'images satellite Google Maps : droits de Google, ne pas republier
+fond.png
+reel/fond_reel.png
+
+# Fichiers générés
+__pycache__/
+*.pyc
+*.log
+reel/tmp*.xml
+
+# Sauvegardes de travail (Git garde l'historique)
+sauvegarde_*/
+
+# Ancien README, remplacé par README.md
+README_SUMO.md
+
+# Système et éditeurs
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
