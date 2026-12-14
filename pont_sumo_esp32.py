@@ -45,6 +45,7 @@ CFG = reseau.CFG
 TLS = reseau.TLS                                    # identifiant des feux dans SUMO
 APPROCHES = reseau.APPROCHES                        # routes où l'on compte les voitures, par axe
 PAS = 0.1                                           # durée d'un pas de simulation (s)
+ESP_TOLERANCE = 6.0                                 # secondes sans réponse avant de déclarer l'ESP32 injoignable
 LETTRE = {0: "r", 1: "y", 2: "G", 3: "r"}           # code ESP32 -> lettre SUMO (rouge, orange, vert)
 CODES_PHASE = {0: [2, 0], 1: [1, 0], 2: [0, 0], 3: [0, 2], 4: [0, 1], 5: [0, 0]}
 
@@ -70,13 +71,15 @@ class Esp32:
         threading.Thread(target=self._boucle, daemon=True).start()
 
     def _get(self, chemin):
-        with urllib.request.urlopen(self.base + chemin, timeout=1.5) as r:
+        with urllib.request.urlopen(self.base + chemin, timeout=3) as r:
             return r.read().decode()
 
     def _boucle(self):
+        derniere_reponse = 0.0
         while not self._arret:
             try:
                 self.etat = json.loads(self._get("/api/status"))
+                derniere_reponse = time.time()
                 try:                                           # "SUMO connecté" (ancien firmware sans /api/sumo : on continue)
                     self._get("/api/sumo?on=1" + ("&url=" + urllib.parse.quote(self.url_jumeau, safe="") if self.url_jumeau else ""))
                 except urllib.error.HTTPError:
@@ -97,7 +100,10 @@ class Esp32:
                         self._envoye[a] = n
                         self._t_envoi[a] = time.time()
             except Exception:
-                self.etat = None                               # ESP32 injoignable
+                # Wi-Fi lent (partage de connexion) : on garde le dernier état connu quelques secondes
+                # avant de déclarer l'ESP32 injoignable (feux de SUMO au rouge).
+                if time.time() - derniere_reponse > ESP_TOLERANCE:
+                    self.etat = None
             time.sleep(0.3)
 
     def fermer(self):
