@@ -1,0 +1,10 @@
+# Pour l'extension Wokwi de VS Code (après : python wokwi/preparer.py --compiler)
+[wokwi]
+version = 1
+firmware = "build/sketch.ino.merged.bin"
+elf = "build/sketch.ino.elf"
+
+# La page web de l'ESP32 simulé s'ouvre sur http://localhost:8180
+[[net.forward]]
+from = "localhost:8180"
+to = "target:80"

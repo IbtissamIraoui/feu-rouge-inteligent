@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """
-ESP32 simulé : même API et même logique de feux que lab1.ino, pour tester sans carte.
+ESP32 simulé : même API (HTTP et MQTT) et même logique de feux que carrefour_esp32.ino, pour tester sans carte.
 
   python esp32_simule.py 8080
   python pont_sumo_esp32.py --esp 127.0.0.1:8080
+
+Avec MQTT (courtier Mosquitto sur le PC) :
+  python esp32_simule.py 8080 --mqtt 127.0.0.1
+  python pont_sumo_esp32.py --mqtt 127.0.0.1
 """
+import argparse
 import json
 import sys
 import threading
@@ -36,6 +41,9 @@ class Carrefour:
         self.debut = self.dernier_ecoulement = ms()
         self.dernier_clignote = self.dernier_sim = 0
         self.clignote = False
+        self.debut_ms = ms()
+        self.mqtt = None                               # None = MQTT désactivé, sinon connecté (True/False)
+        self.change = True                             # un feu ou le mode a changé : publier sur MQTT
         self.entrer_phase(0)
 
     def calcul_vert(self, axe):
@@ -43,6 +51,7 @@ class Carrefour:
 
     def entrer_phase(self, p):
         self.phase, self.debut, self.dernier_ecoulement = p, ms(), ms()
+        self.change = True
         if p == 0:
             self.etat = [VERT, ROUGE]
             self.duree_vert = self.calcul_vert(0) if self.mode == "smart" else self.vert
@@ -58,6 +67,7 @@ class Carrefour:
 
     def changer_mode(self, m):
         ancien, self.mode = self.mode, m
+        self.change = True
         if m == "night":
             self.clignote, self.dernier_clignote = False, 0
         elif m == "stop":
@@ -84,6 +94,7 @@ class Carrefour:
             if now - self.dernier_clignote >= 500:
                 self.dernier_clignote, self.clignote = now, not self.clignote
                 self.etat = [ORANGE if self.clignote else ETEINT] * 2
+                self.change = True
             return
         if self.mode == "stop":
             return
@@ -131,10 +142,42 @@ class Carrefour:
         return {"mode": self.mode, "l": self.etat, "c": self.voitures, "sim": self.sim,
                 "green": self.duree_vert, "phase": self.phase, "rem": self.temps_restant(),
                 "cycles": self.cycles, "passed": self.passes, "sumo": self.sumo_actif(), "url": self.sumo_url if self.sumo_actif() else "",
-                "cfg": {"g": self.vert // 1000, "y": self.orange // 1000, "r": self.tout_rouge // 1000}}
+                "cfg": {"g": self.vert // 1000, "y": self.orange // 1000, "r": self.tout_rouge // 1000},
+                "sys": {"up": (ms() - self.debut_ms) // 1000, "rssi": -55, "heap": 0, "mqtt": self.mqtt}}
+
+    # Commandes MQTT : mêmes sujets que le firmware
+    def commande_mqtt(self, sujet, v):
+        v = v.strip()
+        if sujet == "carrefour/cmd/mode" and v in NOMS:
+            if v != "dqn" or self.sumo_actif():
+                self.changer_mode(v)
+        elif sujet == "carrefour/cmd/manuel":
+            self.axe_manuel = max(0, min(1, int(v)))
+        elif sujet == "carrefour/cmd/trafic":
+            n1, n2 = v.split(",")
+            self.voitures = [max(0, min(30, int(n1))), max(0, min(30, int(n2)))]
+        elif sujet == "carrefour/cmd/sumo":
+            on, _, url = v.partition("|")
+            self.sumo_vu = ms() if on == "1" else 0
+            if url.startswith("http://") and len(url) < 80:
+                self.sumo_url = url
+        elif sujet == "carrefour/cmd/sim":
+            self.sim = v == "1"
+        elif sujet == "carrefour/cmd/config":
+            g, y, r = (int(x) for x in v.split(","))
+            self.vert, self.orange = max(3, min(30, g)) * 1000, max(1, min(5, y)) * 1000
+            self.tout_rouge = max(0, min(3, r)) * 1000
 
 
 C = Carrefour()
+
+
+def page_esp32():
+    import os
+    chemin = os.path.join(os.path.dirname(os.path.abspath(__file__)), "carrefour_esp32", "page.h")
+    with open(chemin, encoding="utf-8") as f:
+        texte = f.read()
+    return texte.split('R"rawliteral(', 1)[1].rsplit(')rawliteral"', 1)[0]
 
 
 class Api(BaseHTTPRequestHandler):
@@ -144,14 +187,20 @@ class Api(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        code = 200
         with C.verrou:
             try:
-                if u.path == "/api/status":
+                if u.path == "/":                              # même page que l'ESP32 (carrefour_esp32/page.h)
+                    corps, type_ = page_esp32(), "text/html; charset=utf-8"
+                elif u.path == "/api/status":
                     corps, type_ = json.dumps(C.statut()), "application/json"
                 else:
                     corps, type_ = "ok", "text/plain"
                     if u.path == "/api/mode" and q.get("m") in NOMS:
-                        C.changer_mode(q["m"])
+                        if q["m"] == "dqn" and not C.sumo_actif():
+                            corps, code = "sumo", 409
+                        else:
+                            C.changer_mode(q["m"])
                     elif u.path == "/api/manual":
                         C.axe_manuel = max(0, min(1, int(q.get("g", 0))))
                     elif u.path == "/api/traffic":
@@ -168,7 +217,7 @@ class Api(BaseHTTPRequestHandler):
             except (KeyError, ValueError):
                 corps, type_ = "erreur", "text/plain"
         octets = corps.encode()
-        self.send_response(200)
+        self.send_response(code)
         self.send_header("Content-Type", type_)
         self.send_header("Content-Length", str(len(octets)))
         self.end_headers()
@@ -182,8 +231,75 @@ def boucle():
         time.sleep(0.02)
 
 
-if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
+def demarrer_mqtt(courtier):
+    """Comme le firmware : publie carrefour/etat (à chaque changement et chaque seconde), écoute carrefour/cmd/#."""
+    try:
+        import paho.mqtt.client as mqtt
+    except ImportError:
+        sys.exit("Module manquant : paho-mqtt. Tapez :  pip install paho-mqtt")
+    hote, _, port = courtier.partition(":")
+    cl = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="esp32-simule")
+    cl.will_set("carrefour/dispo", "hors ligne", retain=True)
+
+    def connecte(c, u, f, rc, p=None):
+        with C.verrou:
+            C.mqtt, C.change = True, True
+        c.publish("carrefour/dispo", "en ligne", retain=True)
+        c.subscribe("carrefour/cmd/#")
+
+    def perdu(c, u, f, rc, p=None):
+        C.mqtt = False
+
+    def recu(c, u, msg):
+        with C.verrou:
+            try:
+                C.commande_mqtt(msg.topic, msg.payload.decode())
+            except ValueError:
+                pass
+
+    cl.on_connect, cl.on_disconnect, cl.on_message = connecte, perdu, recu
+    C.mqtt = False
+    cl.connect_async(hote, int(port or 1883), keepalive=10)
+    cl.loop_start()
+
+    def publier():
+        dernier = 0
+        while True:
+            with C.verrou:
+                pret = C.mqtt and (C.change or ms() - dernier >= 1000)
+                if pret:
+                    C.change, corps = False, json.dumps(C.statut())
+            if pret:
+                cl.publish("carrefour/etat", corps, retain=True)
+                dernier = ms()
+            time.sleep(0.02)
+    threading.Thread(target=publier, daemon=True).start()
+
+
+def demarrer(port, mqtt=None, hote="127.0.0.1"):
+    """Démarre l'ESP32 simulé en arrière-plan (utilisé aussi par  pont_sumo_esp32.py --web)."""
     threading.Thread(target=boucle, daemon=True).start()
-    print("ESP32 simulé sur http://127.0.0.1:%d  (Ctrl+C pour arrêter)" % port)
-    ThreadingHTTPServer(("127.0.0.1", port), Api).serve_forever()
+    if mqtt:
+        demarrer_mqtt(mqtt)
+    try:
+        serveur = ThreadingHTTPServer((hote, port), Api)
+    except OSError:
+        sys.exit("Le port %d est déjà utilisé. Essayez :  --port %d" % (port, port + 2))
+    threading.Thread(target=serveur.serve_forever, daemon=True).start()
+    return serveur
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser(description="ESP32 simulé (HTTP et MQTT)")
+    a.add_argument("port", nargs="?", type=int, default=8080)
+    a.add_argument("--mqtt", metavar="COURTIER", help="courtier MQTT, par exemple 127.0.0.1 ou 127.0.0.1:1883")
+    args = a.parse_args()
+    demarrer(args.port, args.mqtt)
+    if args.mqtt:
+        print("MQTT : courtier %s" % args.mqtt)
+    print("ESP32 simulé sur http://127.0.0.1:%d  (Ctrl+C pour arrêter)" % args.port)
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        pass

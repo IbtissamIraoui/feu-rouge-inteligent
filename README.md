@@ -1,3 +1,5 @@
+<p align="center"><img src="logo/logo-horizontal.svg" alt="Carrefour intelligent" width="340"></p>
+
 # Feu rouge intelligent : ESP32 + SUMO + DQN
 
 Carrefour à 4 feux commandé par un **ESP32**, relié à une simulation **SUMO** du vrai carrefour
@@ -6,11 +8,17 @@ Carrefour à 4 feux commandé par un **ESP32**, relié à une simulation **SUMO*
 ```
 Page web de l'ESP32  ⇄  ESP32 (LED réelles)  ⇄  pont Python  ⇄  SUMO (voitures, piétons)
      (commande)            (feux)               (traduction)        (carrefour réel)
+                               ⇅ (facultatif)
+                        courtier MQTT (Mosquitto)  ⇄  Node-RED, Grafana, téléphone…
 ```
 
+- **Une seule interface** : la page web de l'ESP32. Sans carte, `python pont_sumo_esp32.py --web` lance un
+  ESP32 virtuel qui sert exactement la même page.
 - La **page web de l'ESP32** est le poste de commande : modes Automatique, Intelligent, DQN, Manuel, Nuit, Stop.
 - **SUMO** envoie à l'ESP32 le nombre de voitures en attente sur chaque axe ; l'ESP32 renvoie la couleur des feux, appliquée dans SUMO.
 - Quand SUMO est connecté, la page affiche le carrefour SUMO en direct à la place de l'animation.
+- Le **tableau de bord** de la page suit le trafic en direct (voir plus bas).
+- L'ESP32 et le pont peuvent aussi communiquer par **MQTT**, le protocole standard de l'IoT.
 
 Axe 1 = Av. Ben Badis (feux **A** et **C**, toujours de la même couleur).
 Axe 2 = Rue Brahim Roudani et rue en face (feux **B** et **D**).
@@ -18,10 +26,12 @@ Axe 2 = Rue Brahim Roudani et rue en face (feux **B** et **D**).
 ## Installation
 
 ```
-pip install eclipse-sumo traci sumolib numpy
+pip install eclipse-sumo traci sumolib numpy paho-mqtt pillow
 ```
 
-Arduino IDE avec la carte **ESP32 Dev Module**.
+Arduino IDE avec la carte **ESP32 Dev Module** et la bibliothèque **PubSubClient** (Nick O'Leary),
+à installer depuis le gestionnaire de bibliothèques.
+`paho-mqtt` et un courtier MQTT ne servent que si on utilise MQTT.
 
 ## Montage
 
@@ -38,6 +48,8 @@ Les feux opposés en diagonale (A et C, B et D) changent ensemble.
 Patte longue de chaque LED vers la broche ; les pattes courtes d'un même feu reliées ensemble, puis une
 résistance de 220 Ω (100 Ω si les LED vertes sont trop faibles) vers GND.
 **Ne pas utiliser** D34, D35, D36, D39 (entrée seulement sur l'ESP32) ni D12 (broche de démarrage).
+
+Pour tester sans matériel, la même maquette existe en simulation sur **Wokwi** : voir [`wokwi/README.md`](wokwi/README.md).
 
 ## Firmware ESP32
 
@@ -65,10 +77,84 @@ Autres usages :
 | Commande | Rôle |
 |---|---|
 | `python pont_sumo_esp32.py --local smart --gui` | SUMO seul, sans carte (`auto`, `smart`, `aleatoire`, `dqn`) |
-| `python pont_sumo_esp32.py --local smart --web` | jumeau numérique dans le navigateur, sans carte |
+| `python pont_sumo_esp32.py --web` | **sans carte** : un ESP32 virtuel sert la même interface sur `http://localhost:8000`, SUMO s'y connecte (`--local smart --web` choisit le mode de départ) |
 | `python esp32_simule.py 8080` puis `python pont_sumo_esp32.py --esp 127.0.0.1:8080` | tester le pont avec un ESP32 simulé |
 | `python pont_sumo_esp32.py --comparer --duree 1800 --graines 3` | comparer les 4 modes avec les mêmes voitures |
 | `python dqn_feux.py --episodes 100 --duree 1800` | entraîner l'agent DQN |
+| `python pont_sumo_esp32.py --mqtt 192.168.1.20 --gui` | comme `--esp`, mais par le courtier MQTT |
+| `python esp32_simule.py 8080 --mqtt 127.0.0.1` | ESP32 simulé qui parle aussi MQTT ; sa page est sur `http://127.0.0.1:8080` |
+
+## MQTT
+
+MQTT est facultatif : sans courtier, tout marche comme avant par HTTP.
+
+1. Installer un courtier sur le PC, par exemple [Mosquitto](https://mosquitto.org/download/).
+   Pour qu'il accepte la carte, mettre dans `mosquitto.conf` les lignes `listener 1883` et `allow_anonymous true`
+   (sur un réseau de confiance uniquement), puis le lancer : `mosquitto -c mosquitto.conf -v`.
+2. Dans `carrefour_esp32/secrets.h`, mettre l'adresse IP du PC dans `SECRET_MQTT_HOST`
+   (voir `secrets.example.h`), puis téléverser. La page affiche « MQTT connecté ».
+3. Lancer le pont par MQTT : `python pont_sumo_esp32.py --mqtt 192.168.1.20 --gui`.
+
+| Sujet | Sens | Contenu |
+|---|---|---|
+| `carrefour/etat` | ESP32 → | même JSON que `/api/status`, à chaque changement de feu et chaque seconde (retenu) |
+| `carrefour/dispo` | ESP32 → | `en ligne` / `hors ligne` (testament : publié par le courtier si la carte disparaît) |
+| `carrefour/cmd/mode` | → ESP32 | `auto`, `smart`, `manual`, `night`, `stop`, `dqn` |
+| `carrefour/cmd/manuel` | → ESP32 | `0` ou `1` : axe au vert en mode Manuel ou DQN |
+| `carrefour/cmd/trafic` | → ESP32 | `n1,n2` : véhicules en attente sur l'axe 1 et l'axe 2 |
+| `carrefour/cmd/sumo` | → ESP32 | `1` ou `1\|http://ip:port` (présence de SUMO), `0` à l'arrêt |
+| `carrefour/cmd/sim` | → ESP32 | `1` ou `0` : trafic simulé par la carte |
+| `carrefour/cmd/config` | → ESP32 | `vert,orange,toutrouge` en secondes, par exemple `5,2,1` |
+| `carrefour/sumo/stats` | pont → | véhicules dans le réseau, arrivés, attente et trajet moyens |
+
+Pour suivre les messages : `mosquitto_sub -h 192.168.1.20 -t "carrefour/#" -v`.
+Pour changer de mode depuis le PC : `mosquitto_pub -h 192.168.1.20 -t carrefour/cmd/mode -m smart`.
+
+Sur l'ESP32, MQTT tourne dans une tâche séparée (cœur 0) : si le courtier ne répond pas, les feux ne se figent
+pas, et la carte réessaie de se connecter toutes les 2 à 30 s.
+
+## Vue satellite en direct (comme Google Maps)
+
+La carte SUMO, affichée dans l'interface de l'ESP32 dès que SUMO est connecté, montre le carrefour sur de
+**vraies images satellite** (Esri World Imagery), avec :
+
+- les voitures de SUMO qui roulent sur les vraies routes, à leur position réelle ;
+- les 4 feux A, B, C, D et leurs lignes d'arrêt, de la couleur réelle de l'ESP32 ;
+- la **circulation en temps réel** colorée comme sur Google Maps : vert fluide, orange ralenti, rouge lent,
+  rouge foncé bouché (vitesse moyenne des voitures sur chaque tronçon, comparée à la vitesse permise) ;
+- le nom des rues (OpenStreetMap).
+
+Le passage des mètres de SUMO aux coordonnées GPS se fait avec la projection UTM du réseau (zone 29), calculée
+dans `pont_sumo_esp32.py` sans bibliothèque supplémentaire. La page choisit seule le zoom le plus fin disponible
+(niveau 18 pour El Jadida). Il faut Internet sur le PC qui affiche la page ; sans Internet, la carte OpenStreetMap
+dessinée reste visible dessous. Les images Google Maps ne sont pas utilisées : leurs conditions l'interdisent.
+
+### Dans la fenêtre SUMO (sumo-gui)
+
+```
+pip install pillow
+python satellite_sumo.py
+python pont_sumo_esp32.py --local smart --gui
+```
+
+`satellite_sumo.py` télécharge une fois les images Esri (zoom 18, environ 770 m × 770 m autour du carrefour),
+les assemble dans `reel/satellite.jpg` et les place dans `reel/eljadida.view.xml` à leur position exacte
+(projection UTM du réseau). Avec ce fond, le pont n'affiche plus les bâtiments dessinés d'OpenStreetMap : la photo
+les montre déjà. Les images ne sont pas publiées avec le projet (`.gitignore`) : chacun lance le script.
+`--taille 900` agrandit la zone.
+
+## Tableau de bord
+
+La page de l'ESP32 affiche, en plus des feux :
+
+- le **débit** (véhicules par minute), l'**attente moyenne** mesurée dans SUMO, la file la plus longue,
+  les cycles et leur durée moyenne, le signal Wi-Fi et la durée de fonctionnement de la carte ;
+- une **courbe des files d'attente** des deux axes sur 3 minutes, avec une bande qui montre l'axe au vert,
+  et la part du temps de vert de chaque axe ;
+- en mode DQN, la **dernière décision de l'agent** : ses valeurs Q pour chaque axe et ce qu'il a mesuré ;
+- un bouton **Exporter CSV** (10 dernières minutes, une ligne par seconde) pour le rapport.
+
+Les statistiques SUMO et l'agent sont lus sur le PC du pont (`/api/resume`) : ils n'apparaissent que si SUMO est connecté.
 
 ## Le carrefour réel dans SUMO (« real world »)
 
@@ -101,11 +187,16 @@ Agent écrit avec numpy seulement, d'après Mali et Bousmah (2021).
 
 | Élément | Choix |
 |---|---|
-| Réseau | 7 entrées, 2 couches de 64 neurones (ReLU), 2 sorties |
-| État | voitures arrêtées et présentes par axe, axe au vert, durée du vert |
+| Réseau | 9 entrées, 2 couches de 64 neurones (ReLU), 2 sorties, **Double DQN** (γ = 0,95) |
+| État | mesuré **près de la ligne d'arrêt**, comme des capteurs : par axe, voitures arrêtées à moins de 100 m, voitures présentes à moins de 150 m, attente de la voiture qui attend depuis le plus longtemps ; plus l'axe au vert et la durée du vert |
 | Action | axe 1 (A et C) ou axe 2 (B et D) au vert, décision toutes les 5 s |
-| Récompense | moins l'attente cumulée des voitures arrêtées (÷ 100) |
+| Récompense | baisse de l'attente cumulée des voitures à moins de 150 m (÷ 100) : positive quand des voitures qui attendaient passent |
+| Sécurité | vert maximal de 60 s, puis l'autre axe passe au vert quoi que décide l'agent |
 | Entraînement | 100 épisodes de 1 800 s sur le carrefour réel, trafic de 0,4 à 2 fois le trafic normal |
+
+Avant, l'agent comptait les voitures sur des routes d'arrivée allant jusqu'à 1,3 km : une voiture loin du
+carrefour pesait autant qu'une voiture devant le feu. Un modèle entraîné avec l'ancien état (7 entrées) est refusé :
+il faut le réentraîner.
 
 En mode DQN (bouton de la page), l'agent tourne sur le PC et choisit l'axe ; l'ESP32 gère l'orange et le tout-rouge.
 
@@ -116,28 +207,40 @@ En mode DQN (bouton de la page), l'agent tourne sur le PC et choisit l'axe ; l'E
 | Mode | Véhicules arrivés | Attente moyenne | Trajet maximal |
 |---|---|---|---|
 | Automatique (cycle fixe) | 1 171 | 11,2 s | 360 s |
-| **Intelligent (règle)** | **1 180** | **10,6 s** | 313 s |
+| Intelligent (règle) | **1 180** | 10,6 s | 313 s |
 | Aléatoire | 1 111 | 14,9 s | 376 s |
-| DQN | 1 069 | 11,1 s | 276 s |
+| **DQN** | 1 177 | **10,1 s** | **280 s** |
 
-Sur ce réseau, la règle Intelligente est la meilleure. Le DQN égale le cycle fixe sur l'attente moyenne
-mais laisse passer moins de véhicules : son état (comptage sur des tronçons jusqu'à 1,3 km) reste à améliorer.
-Ce sont des résultats de simulation, pas des mesures sur la maquette.
+Le DQN a maintenant l'attente moyenne la plus faible (−10 % par rapport au cycle fixe, −5 % par rapport à la règle
+Intelligente) et le trajet maximal le plus court, en laissant passer presque autant de véhicules que la règle.
+L'ancienne version (état mesuré sur 1,3 km) laissait passer 1 069 véhicules pour 11,1 s d'attente.
+
+Deux corrections ont compté :
+- **Attente retenue sans limite pendant l'entraînement** (`--waiting-time-memory`) : par défaut, SUMO ne retient que
+  100 s d'attente par voiture. Un carrefour bloqué ne coûtait alors presque rien à l'agent, et certains essais
+  finissaient en blocage complet (moins de 500 véhicules).
+- **Vert maximal de 60 s** : quoi que décide l'agent, l'autre axe passe au vert après 60 s, comme sur un vrai contrôleur.
+
+Ce sont des résultats de simulation, pas des mesures sur la maquette, et l'écart entre DQN et règle reste faible
+sur 3 essais : `--graines 10` donne une comparaison plus solide.
 
 ## Fichiers
 
 | Fichier | Rôle |
 |---|---|
 | `carrefour_esp32/` | firmware ESP32 (`carrefour_esp32.ino`, page web `page.h`, modèle `secrets.example.h`) |
-| `pont_sumo_esp32.py` | pont SUMO ⇄ ESP32, modes locaux, comparaison, serveur du jumeau |
+| `pont_sumo_esp32.py` | pont SUMO ⇄ ESP32, modes locaux, comparaison, serveur de la carte SUMO |
 | `reseau.py`, `reseau.json` | description du réseau actif (réel ou simple) |
 | `construire_reel.py`, `gen_trafic.py` | construction du scénario réel, débits et profil horaire |
 | `reel/` | carte OSM et fichiers SUMO du carrefour réel |
 | `dqn_feux.py`, `dqn_modele.npz`, `entrainement.csv` | agent DQN, modèle entraîné, historique |
-| `jumeau.html` | jumeau numérique (carte réelle, voitures, feux) |
+| `jumeau.html` | carte SUMO en direct (satellite, voitures, feux, circulation), intégrée dans l'interface |
 | `esp32_simule.py` | ESP32 simulé pour les tests |
 | `carrefour.*.xml`, `decor.py` | ancien carrefour simple dessiné à la main |
 | `resultats_comparaison.csv` | détail de la dernière comparaison |
+| `satellite_sumo.py` | fond satellite de la fenêtre SUMO (images Esri, téléchargées une fois) |
+| `logo/` | logo du projet (`logo.svg` icône, `logo-horizontal.svg` avec le nom) |
+| `wokwi/` | maquette simulée sur Wokwi (schéma, secrets Wokwi, script de préparation) |
 
 ## Licences et sources
 

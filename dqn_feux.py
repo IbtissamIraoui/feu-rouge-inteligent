@@ -3,13 +3,17 @@
 Agent DQN (Deep Q-Network) pour le carrefour : il apprend à commander les feux dans SUMO.
 
 Le DQN est écrit avec numpy seulement (pas besoin de TensorFlow) :
-réseau de neurones 7 -> 64 -> 64 -> 2, mémoire d'expériences (experience replay),
-réseau cible, politique epsilon-greedy.
+réseau de neurones 9 -> 64 -> 64 -> 2, mémoire d'expériences (experience replay),
+réseau cible, Double DQN, politique epsilon-greedy.
 
-  - Etat      : voitures arrêtées et voitures présentes sur chaque axe, axe au vert, durée du vert
-  - Action    : 0 = axe 1 au vert (feux A et D), 1 = axe 2 au vert (feux B et C)
+  - Etat      : mesuré seulement PRÈS DE LA LIGNE D'ARRÊT (comme une boucle ou une caméra) :
+                par axe, voitures arrêtées à moins de 100 m, voitures présentes à moins de 150 m,
+                attente de la voiture qui attend depuis le plus longtemps ; plus l'axe au vert et
+                la durée du vert (9 nombres entre 0 et 1)
+  - Action    : 0 = axe 1 au vert (feux A et C), 1 = axe 2 au vert (feux B et D)
   - Décision  : toutes les 5 s (comme dans l'article de Mali et Bousmah, 2021)
-  - Récompense: -(secondes d'attente cumulées des voitures arrêtées) / 100
+  - Récompense: baisse de l'attente cumulée des voitures proches du carrefour (÷ 100) :
+                positive quand des voitures qui attendaient passent, négative quand la file s'allonge
 
 Entraînement :
   python dqn_feux.py --episodes 80
@@ -39,8 +43,11 @@ TLS = reseau.TLS
 APPROCHES = reseau.APPROCHES
 LETTRE = {0: "r", 1: "y", 2: "G"}
 INTERVALLE = 5.0     # une décision toutes les 5 s (vert minimum)
+VERT_MAX = 60.0      # sécurité : au-delà de 60 s de vert, l'autre axe passe au vert quoi que décide l'agent
 ORANGE, TOUT_ROUGE = 2.0, 1.0
-NB_ENTREES, NB_ACTIONS = 7, 2
+NB_ENTREES, NB_ACTIONS = 9, 2
+PORTEE_ARRET = 100.0  # m : voitures arrêtées comptées jusqu'à 100 m de la ligne d'arrêt
+PORTEE = 150.0        # m : zone observée (voitures présentes, attente)
 
 
 # ----------------------------------------------------------------------------------------
@@ -81,13 +88,67 @@ class Sequence:
         """Temps avant la prochaine décision."""
         return INTERVALLE if axe_choisi == self.axe else self.o + self.r + INTERVALLE
 
+    def permise(self, axe_choisi, t):
+        """Action réellement appliquée : on ne garde jamais un axe au vert plus de VERT_MAX secondes
+        (sinon l'autre axe attendrait sans fin : c'est la règle d'un vrai contrôleur de feux)."""
+        if axe_choisi == self.axe and self.etat == "V" and t - self.debut_vert >= VERT_MAX - 1e-6:
+            return 1 - self.axe
+        return axe_choisi
 
-def caracteristiques(files, totaux, axe, age_vert):
-    """Ce que l'agent voit (7 nombres entre 0 et 1)."""
-    return np.array([min(files[0], 30) / 30.0, min(files[1], 30) / 30.0,
-                     min(totaux[0], 40) / 40.0, min(totaux[1], 40) / 40.0,
+
+def caracteristiques(m, axe, age_vert):
+    """Ce que l'agent voit (9 nombres entre 0 et 1). m = mesures de Observateur.mesurer()."""
+    return np.array([min(m["arretes"][0], 25) / 25.0, min(m["arretes"][1], 25) / 25.0,
+                     min(m["proches"][0], 35) / 35.0, min(m["proches"][1], 35) / 35.0,
+                     min(m["attente_max"][0], 90.0) / 90.0, min(m["attente_max"][1], 90.0) / 90.0,
                      1.0 if axe == 0 else 0.0, 1.0 if axe == 1 else 0.0,
-                     min(age_vert, 30.0) / 30.0])
+                     min(age_vert, 60.0) / 60.0])
+
+
+class Observateur:
+    """Mesures près du carrefour, lues dans SUMO (TraCI) : comme des capteurs posés avant la ligne d'arrêt.
+
+    Les routes d'arrivée vont jusqu'à 1,3 km en amont ; on ne garde que les voitures à moins de PORTEE
+    mètres de la ligne d'arrêt. Distance = longueur restante sur la voie + routes encore à parcourir."""
+
+    def __init__(self, traci_):
+        self.traci = traci_
+        import sumolib
+        net = sumolib.net.readNet(reseau.NET)
+        self.voies = {0: [], 1: []}                    # axe -> [(voie, distance de la fin de voie à l'arrêt)]
+        for axe, routes in APPROCHES.items():
+            ensemble = set(routes)
+            for r in routes:
+                reste, e, vus = 0.0, net.getEdge(r), {r}
+                while e.getID() not in reseau.TETES:   # on descend jusqu'à la route qui touche le carrefour
+                    suiv = [o for o in e.getOutgoing() if o.getID() in ensemble and o.getID() not in vus]
+                    if not suiv:
+                        break
+                    e = suiv[0]
+                    vus.add(e.getID())
+                    reste += e.getLength()
+                if reste >= PORTEE:
+                    continue
+                for v in net.getEdge(r).getLanes():
+                    if v.allows("passenger") or v.allows("motorcycle"):
+                        self.voies[axe].append((v.getID(), v.getLength(), reste))
+
+    def mesurer(self):
+        tv, tl = self.traci.vehicle, self.traci.lane
+        m = {"arretes": [0, 0], "proches": [0, 0], "attente_max": [0.0, 0.0], "attente_cumul": [0.0, 0.0]}
+        for axe in (0, 1):
+            for voie, longueur, reste in self.voies[axe]:
+                for v in tl.getLastStepVehicleIDs(voie):
+                    d = reste + longueur - tv.getLanePosition(v)
+                    if d > PORTEE:
+                        continue
+                    m["proches"][axe] += 1
+                    att = tv.getWaitingTime(v)                  # attente depuis le dernier arrêt
+                    m["attente_max"][axe] = max(m["attente_max"][axe], att)
+                    m["attente_cumul"][axe] += tv.getAccumulatedWaitingTime(v)
+                    if d <= PORTEE_ARRET and tv.getSpeed(v) < 0.1:
+                        m["arretes"][axe] += 1
+        return m
 
 
 # ----------------------------------------------------------------------------------------
@@ -134,6 +195,9 @@ class Reseau:
         r = Reseau()
         with np.load(chemin) as f:
             r.p = {k: f[k] for k in ("W1", "b1", "W2", "b2", "W3", "b3")}
+        if r.p["W1"].shape[0] != NB_ENTREES:
+            sys.exit("Le modèle %s attend %d entrées, l'agent actuel en a %d : c'est un ancien modèle. "
+                     "Réentraînez-le :  python dqn_feux.py" % (chemin, r.p["W1"].shape[0], NB_ENTREES))
         return r
 
 
@@ -154,7 +218,7 @@ class Adam:
 
 
 class AgentDQN:
-    def __init__(self, gamma=0.9, lr=1e-3, batch=64, capacite=20000, maj_cible=200, seed=0):
+    def __init__(self, gamma=0.95, lr=1e-3, batch=64, capacite=20000, maj_cible=200, seed=0):
         self.rng = np.random.default_rng(seed)
         self.en_ligne = Reseau(rng=self.rng)
         self.cible = Reseau(rng=self.rng)
@@ -185,7 +249,10 @@ class AgentDQN:
             return
         idx = self.rng.integers(0, self.n, self.batch)
         s, a, r, s2 = self.S[idx], self.A[idx], self.R[idx], self.S2[idx]
-        cible = r + self.gamma * self.cible.q(s2).max(axis=1)
+        # Double DQN : le réseau en ligne choisit l'action suivante, le réseau cible l'évalue
+        # (évite de surestimer les valeurs Q, van Hasselt et al., 2016)
+        a2 = self.en_ligne.q(s2).argmax(axis=1)
+        cible = r + self.gamma * self.cible.q(s2)[np.arange(self.batch), a2]
         q, cache = self.en_ligne.avant(s)
         err = q[np.arange(self.batch), a] - cible
         dq = np.zeros_like(q)
@@ -203,26 +270,37 @@ class AgentDQN:
 class Pilote:
     """Décide tout les 5 s quel axe doit être au vert, puis déroule la séquence des feux."""
 
-    def __init__(self, choisir):
+    def __init__(self, choisir, reseau_q=None):
         self.choisir = choisir
+        self.reseau_q = reseau_q         # pour afficher les valeurs Q dans le tableau de bord
         self.seq = Sequence(0)
         self.prochain = INTERVALLE
+        self.obs = None
+        self.derniere = None             # dernière décision : {"t", "axe", "q", "mesures"}
 
-    def pas(self, t, files, totaux):
-        """Retourne (codes des feux, axe choisi si une décision vient d'être prise sinon None)."""
+    def pas(self, t, files=None, totaux=None):
+        """Retourne (codes des feux, axe choisi si une décision vient d'être prise sinon None).
+        Les mesures sont lues directement dans SUMO (files et totaux ne servent plus, gardés par compatibilité)."""
         self.seq.avancer(t)
         decision = None
         if t >= self.prochain - 1e-6 and self.seq.etat == "V":
-            s = caracteristiques(files, totaux, self.seq.axe, t - self.seq.debut_vert)
-            decision = int(self.choisir(s))
+            if self.obs is None:
+                import traci
+                self.obs = Observateur(traci)
+            m = self.obs.mesurer()
+            s = caracteristiques(m, self.seq.axe, t - self.seq.debut_vert)
+            decision = self.seq.permise(int(self.choisir(s)), t)
+            q = [round(float(v), 3) for v in self.reseau_q.q(s)[0]] if self.reseau_q else None
+            self.derniere = {"t": round(t, 1), "axe": decision, "q": q,
+                             "arretes": m["arretes"], "attente_max": [round(x, 1) for x in m["attente_max"]]}
             self.prochain = t + self.seq.delai_apres(decision)
             self.seq.vouloir(decision)
         return self.seq.codes(), decision
 
 
 def pilote_dqn(chemin=MODELE):
-    reseau = Reseau.charger(chemin)
-    return Pilote(lambda s: int(np.argmax(reseau.q(s)[0])))
+    r = Reseau.charger(chemin)
+    return Pilote(lambda s: int(np.argmax(r.q(s)[0])), reseau_q=r)
 
 
 def pilote_aleatoire(graine=0):
@@ -264,8 +342,13 @@ class EnvSumo:
         ecrire_routes(self.routes, f1, f2)
         self.traci.start([self.binaire, "-c", CFG, "--route-files", self.routes, "--seed", str(graine),
                           "--step-length", str(self.dt), "--tripinfo-output", self.sortie,
-                          "--duration-log.disable", "true"])
+                          "--duration-log.disable", "true",
+                          # attente retenue sans limite (100 s par défaut) : sinon un carrefour bloqué
+                          # ne coûterait presque rien à l'agent, et il n'apprendrait pas à l'éviter
+                          "--waiting-time-memory", "100000"])
         self.axe_du_lien = reseau.axes_des_liens(self.traci.trafficlight.getControlledLinks(TLS))
+        if not hasattr(self, "obs"):
+            self.obs = Observateur(self.traci)
         self.seq, self.t, self.dernier = Sequence(axe_depart), 0.0, None
         self.appliquer()
         self.prochain = INTERVALLE
@@ -278,35 +361,27 @@ class EnvSumo:
             self.dernier = codes
             self.traci.trafficlight.setRedYellowGreenState(TLS, reseau.etat_feux(codes, self.axe_du_lien))
 
-    def files(self):
-        e = self.traci.edge
-        return [sum(e.getLastStepHaltingNumber(x) for x in APPROCHES[a]) for a in (0, 1)]
-
-    def totaux(self):
-        e = self.traci.edge
-        return [sum(e.getLastStepVehicleNumber(x) for x in APPROCHES[a]) for a in (0, 1)]
-
     def observer(self):
-        return caracteristiques(self.files(), self.totaux(), self.seq.axe, self.t - self.seq.debut_vert)
+        self.mesures = self.obs.mesurer()
+        return caracteristiques(self.mesures, self.seq.axe, self.t - self.seq.debut_vert)
 
     def avancer_jusqu(self, t_fin):
-        """Fait avancer SUMO ; retourne les secondes d'attente cumulées (voitures arrêtées)."""
-        cumul, prochain_releve = 0.0, round(self.t + 1.0, 6)
         while self.t < t_fin - 1e-6:
             self.seq.avancer(self.t)
             self.appliquer()
             self.traci.simulationStep()
             self.t = round(self.t + self.dt, 6)
-            if self.t >= prochain_releve - 1e-6:
-                cumul += sum(self.files())
-                prochain_releve = round(prochain_releve + 1.0, 6)
-        return cumul
 
     def pas(self, action):
+        """Retourne (état suivant, récompense, fini, action réellement appliquée)."""
+        action = self.seq.permise(action, self.t)
+        avant = sum(self.mesures["attente_cumul"])
         self.prochain = self.t + self.seq.delai_apres(action)
         self.seq.vouloir(action)
-        cumul = self.avancer_jusqu(self.prochain)
-        return self.observer(), -cumul / 100.0, self.t >= self.duree
+        self.avancer_jusqu(self.prochain)
+        s2 = self.observer()
+        apres = sum(self.mesures["attente_cumul"])
+        return s2, (avant - apres) / 100.0, self.t >= self.duree, action
 
     def fermer(self):
         try:
@@ -340,7 +415,7 @@ def entrainer(args):
         total, fini = 0.0, False
         while not fini:
             a = agent.agir(s, epsilon)
-            s2, r, fini = env.pas(a)
+            s2, r, fini, a = env.pas(a)
             agent.memoriser(s, a, r, s2)
             agent.apprendre()
             s, total = s2, total + r
@@ -351,7 +426,7 @@ def entrainer(args):
               flush=True)
         if ep % 10 == 0 or ep == args.episodes:
             agent.en_ligne.enregistrer(args.sortie)
-    with open(os.path.join(DOSSIER, "entrainement.csv"), "w", newline="") as f:
+    with open(args.historique, "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["episode", "epsilon", "trafic_axe1", "trafic_axe2", "recompense",
                     "attente_moy_s", "trajet_moy_s", "vehicules", "perte"])
@@ -362,9 +437,11 @@ def entrainer(args):
 def main():
     p = argparse.ArgumentParser(description="Entraîne l'agent DQN du carrefour",
                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
-    p.add_argument("--episodes", type=int, default=80, help="nombre d'épisodes d'entraînement (défaut : 80)")
-    p.add_argument("--duree", type=float, default=900, help="durée d'un épisode en secondes simulées")
+    p.add_argument("--episodes", type=int, default=100, help="nombre d'épisodes d'entraînement (défaut : 100)")
+    p.add_argument("--duree", type=float, default=1800, help="durée d'un épisode en secondes simulées (défaut : 1800)")
     p.add_argument("--sortie", default=MODELE, help="fichier du modèle (défaut : dqn_modele.npz)")
+    p.add_argument("--historique", default=os.path.join(DOSSIER, "entrainement.csv"),
+                   help="fichier CSV de l'historique (défaut : entrainement.csv)")
     p.add_argument("--seed", type=int, default=0)
     entrainer(p.parse_args())
 

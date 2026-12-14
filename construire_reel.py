@@ -268,6 +268,12 @@ def main():
     decal = ('    <decal file="%s" centerX="%.2f" centerY="%.2f" centerZ="0" width="56.5" height="56.5" '
              'rotation="0" layer="-0.5"/>' % (os.path.basename(photo), centre[0], centre[1]) + chr(10)   # relatif au fichier de vue
              if os.path.exists(photo) else "")
+    sat = os.path.join(REEL, "satellite.json")                # fond satellite (python satellite_sumo.py) : on le garde
+    if os.path.exists(sat):
+        d = json.load(open(sat, encoding="utf-8"))
+        decal = ('    <decal file="satellite.jpg" centerX="%.2f" centerY="%.2f" centerZ="0" width="%.2f" height="%.2f" '
+                 'rotation="%.3f" layer="-1"/>' % (d["centre"][0], d["centre"][1], d["largeur"], d["hauteur"], d["rotation"])
+                 + chr(10))
     open(CFG, "w", encoding="utf-8").write("""<?xml version="1.0" encoding="UTF-8"?>
 <configuration>
     <input>

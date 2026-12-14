@@ -6,11 +6,13 @@ const char PAGE[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Carrefour IoT</title>
+<title>Carrefour intelligent</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22 role=%22img%22 aria-label=%22Carrefour intelligent%22%3E%3Cdefs%3E%3ClinearGradient id=%22fond%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22#3b2f29%22/%3E%3Cstop offset=%221%22 stop-color=%22#15100e%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22halo%22 cx=%22.5%22 cy=%22.5%22 r=%22.5%22%3E%3Cstop offset=%220%22 stop-color=%22#27dc6e%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%221%22 stop-color=%22#27dc6e%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22url(#fond)%22/%3E%3Crect x=%22.75%22 y=%22.75%22 width=%2262.5%22 height=%2262.5%22 rx=%2215.25%22 fill=%22none%22 stroke=%22#fff6e9%22 stroke-opacity=%22.16%22 stroke-width=%221.5%22/%3E%3Cpath d=%22M0 45 L64 31 M14 64 L38 0%22 stroke=%22#fff6e9%22 stroke-opacity=%22.07%22 stroke-width=%229%22/%3E%3Crect x=%2215%22 y=%2211%22 width=%2219%22 height=%2243%22 rx=%229.5%22 fill=%22#0d0a09%22 stroke=%22#fff6e9%22 stroke-opacity=%22.28%22 stroke-width=%221.2%22/%3E%3Ccircle cx=%2224.5%22 cy=%2221%22 r=%225%22 fill=%22#ff4b3e%22 opacity=%22.42%22/%3E%3Ccircle cx=%2224.5%22 cy=%2232.5%22 r=%225%22 fill=%22#ffa726%22 opacity=%22.42%22/%3E%3Ccircle cx=%2224.5%22 cy=%2244%22 r=%2210%22 fill=%22url(#halo)%22/%3E%3Ccircle cx=%2224.5%22 cy=%2244%22 r=%225%22 fill=%22#27dc6e%22/%3E%3Ccircle cx=%2223%22 cy=%2242.5%22 r=%221.4%22 fill=%22#fff%22 opacity=%22.7%22/%3E%3Cg fill=%22none%22 stroke=%22#75dac0%22 stroke-width=%223.2%22 stroke-linecap=%22round%22%3E%3Cpath d=%22M40 22.5a6 6 0 0 1 6 6%22/%3E%3Cpath d=%22M40 14.5a14 14 0 0 1 14 14%22/%3E%3C/g%3E%3Ccircle cx=%2240.5%22 cy=%2228%22 r=%222.6%22 fill=%22#75dac0%22/%3E%3C/svg%3E">
 <style>
 :root{
-  --asph:#26282c; --road:#34373d; --sign:#0b4ea2; --sign-d:#083b7c; --paper:#f4f2ea; --mark:#f5c518;
-  --red:#ff4b3e; --org:#ffa726; --grn:#27dc6e; --mut:#b9c6dc; --c:#ff4b3e;
+  --asph:#0b0f14; --road:#34373d; --sign:#121820; --sign-d:#0b0f14; --paper:#e8edf4; --mark:#f5c518;
+  --red:#ff4b3e; --org:#ffa726; --grn:#27dc6e; --mut:#8994a6; --mut2:#a9b4c4; --c:#ff4b3e;
+  --card:#121820; --card2:#18202a; --line:#232c38; --line2:#2e3947;
 }
 *{box-sizing:border-box}
 html{color-scheme:dark}
@@ -63,7 +65,7 @@ h1{font-size:clamp(24px,4.2vw,34px);line-height:1.1;margin:0;font-weight:700}
 .sign{background:var(--sign);border-radius:18px;padding:22px 22px 20px;
   box-shadow:inset 0 0 0 3px var(--sign),inset 0 0 0 5px rgba(244,242,234,.9),0 6px 0 #062a57}
 .sign h2{margin:0 0 12px;font-size:19px;font-weight:700}
-.desc{margin:12px 0 0;color:#dbe6f7;min-height:22px}
+.desc{margin:12px 0 0;color:var(--mut2);min-height:22px}
 .modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px}
 .mode{display:flex;gap:8px;align-items:center;justify-content:center;padding:11px 10px;border-radius:12px;
   background:rgba(255,255,255,.08);border:1.5px solid rgba(244,242,234,.35);color:var(--paper);
@@ -79,14 +81,14 @@ h1{font-size:clamp(24px,4.2vw,34px);line-height:1.1;margin:0;font-weight:700}
 .qh{display:flex;justify-content:space-between;gap:8px;margin-top:12px}
 .track{height:14px;border-radius:7px;background:rgba(0,0,0,.28);overflow:hidden;margin:6px 0 4px}
 .track i{display:block;height:100%;width:0;background:var(--mark);border-radius:7px;transition:width .5s ease}
-.est{font-size:14px;color:#dbe6f7}
+.est{font-size:14px;color:var(--mut2)}
 input[type=range]{width:100%;accent-color:var(--mark)}
 input[type=range]:disabled{opacity:.45}
 .row{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:16px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
 .stat{background:rgba(0,0,0,.22);border-radius:10px;padding:8px 10px}
 .stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
-.stat span{font-size:13px;color:#dbe6f7}
+.stat span{font-size:13px;color:var(--mut2)}
 .note{margin-top:14px;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.25);display:none}
 .note.show{display:block}
 .btn{margin-top:8px;padding:9px 14px;border-radius:10px;border:0;background:var(--mark);color:#26282c;font:inherit;font-weight:700;cursor:pointer;transition:transform .12s}
@@ -118,6 +120,34 @@ input[type=range]:disabled{opacity:.45}
 @media(max-width:520px){.axes{grid-template-columns:1fr}.set{grid-template-columns:70px 1fr 50px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
+/* ----- Tableau de bord ----- */
+.dash{background:#1d1f23;border-radius:18px;padding:18px 20px}
+.dash h2{margin:0;font-size:19px}
+.dhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.ghost{padding:7px 12px;border-radius:10px;border:1px solid #3b3e45;background:transparent;color:var(--paper);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.ghost:hover{background:#2a2d33}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.kpi{background:#25282d;border-radius:12px;padding:9px 11px;min-width:0}
+.kpi span{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi b{display:block;font-size:21px;line-height:1.25;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi small{font-size:12px;color:var(--mut)}
+.leg{display:flex;gap:14px;flex-wrap:wrap;margin:14px 0 6px;font-size:13px;color:var(--mut)}
+.leg i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.dcv{display:block;width:100%;aspect-ratio:680/250;border-radius:12px;background:#17191d}
+.share{display:flex;height:10px;border-radius:5px;overflow:hidden;background:#2d3036;margin-top:6px}
+.share i{display:block;height:100%;transition:width .5s}
+.shl{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:10px}
+.agent{margin-top:14px;padding:12px 14px;border-radius:12px;background:#25282d;display:none}
+.agent.show{display:block}
+.agent h3{margin:0 0 6px;font-size:15px}
+.qrow{display:grid;grid-template-columns:110px 1fr 64px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+.qrow .tr{height:10px;border-radius:5px;background:#17191d;overflow:hidden}
+.qrow .tr i{display:block;height:100%;background:rgba(244,242,234,.45);border-radius:5px;transition:width .4s}
+.qrow.win .tr i{background:var(--mark)}
+.qrow b{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.agent p{margin:8px 0 0;font-size:13px;color:var(--mut)}
+@media(max-width:520px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 .top .right{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .tbtn{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;border:1px solid var(--mark);background:transparent;color:var(--mark);font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:background .2s,color .2s,transform .12s}
 .tbtn:hover{background:var(--mark);color:#26282c}
@@ -134,7 +164,7 @@ input[type=range]:disabled{opacity:.45}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 10px}
 .tabs .mode{padding:8px 12px;font-size:14px}
 .tcv{display:block;width:100%;aspect-ratio:680/300;border-radius:12px;background:rgba(0,0,0,.28)}
-.tstat{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;color:#dbe6f7;font-size:14px}
+.tstat{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;color:var(--mut2);font-size:14px}
 .tstat b{color:var(--paper);font-variant-numeric:tabular-nums}
 .tctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px}
 .res{display:grid;grid-template-columns:130px 1fr 130px;gap:6px 10px;align-items:center;font-size:14px}
@@ -142,42 +172,233 @@ input[type=range]:disabled{opacity:.45}
 .res .tr i{display:block;height:100%;border-radius:6px;background:rgba(244,242,234,.55)}
 .res .tr i.me{background:var(--mark)}
 .res b{font-variant-numeric:tabular-nums;text-align:right;font-weight:600}
-.facts{margin:6px 0 0;padding-left:20px;color:#dbe6f7;font-size:14px}
+.facts{margin:6px 0 0;padding-left:20px;color:var(--mut2);font-size:14px}
 .facts li{margin:3px 0}
-.fine{margin:12px 0 0;color:#dbe6f7;font-size:13px}
+.fine{margin:12px 0 0;color:var(--mut2);font-size:13px}
 @media(max-width:520px){.res{grid-template-columns:100px 1fr 100px}.dlg{padding:18px 16px}}
+
+/* ===== Thème « verre dépoli » (inspiré d'un tableau de bord en verre ; CSS pur, sans bibliothèque) ===== */
+:root{
+  --ink:#221c19; --mut:#4a3c33; --mut2:#382d27; --line:rgb(74 49 33/15%); --rim:rgb(255 253 246/52%);
+  --edge-l:rgb(255 254 247/84%); --edge-s:rgb(57 40 28/18%); --gloss:rgb(255 251 242/45%);
+  --rail:rgb(241 222 206/50%); --card:rgb(250 242 232/50%); --card-l:rgb(255 251 245/36%); --raised:rgb(255 249 243/82%);
+  --inner:rgb(255 250 245/40%); --surface:#f6ece2; --track:rgb(81 49 32/14%); --primary:#261e1b; --primary-ink:#fffaf5;
+  --pick:#fff9f3; --coral:#a43c27; --teal:#09644f; --ochre:#996300; --focus:#194b48; --shadow:35 21 14;
+  --s1:#2f62c8; --s2:#8a4fd0; --grid:rgb(74 49 33/16%); --plot:rgb(255 250 245/42%);
+  --paper:var(--ink); --mark:#261e1b; --card2:var(--inner); --line2:var(--line);
+  color-scheme:light;
+}
+:root[data-theme=dark]{
+  --ink:#fff6e9; --mut:#ddcdbf; --mut2:#efe2d6; --line:rgb(243 221 198/19%); --rim:rgb(255 236 212/30%);
+  --edge-l:rgb(255 242 225/45%); --edge-s:rgb(11 6 5/30%); --gloss:rgb(255 237 213/12%);
+  --rail:rgb(45 32 30/62%); --card:rgb(47 36 34/58%); --card-l:rgb(106 88 81/28%); --raised:rgb(80 67 61/85%);
+  --inner:rgb(78 61 56/50%); --surface:#3b302c; --track:rgb(245 226 212/16%); --primary:#f3ddca; --primary-ink:#231a16;
+  --pick:#f9eee0; --coral:#ff9177; --teal:#75dac0; --ochre:#f1be58; --focus:#f9bf9b; --shadow:10 4 3;
+  --s1:#8db6ff; --s2:#cba6ff; --grid:rgb(243 221 198/16%); --plot:rgb(30 22 20/45%);
+  --mark:#f3ddca;
+  color-scheme:dark;
+}
+body{color:var(--ink);font:14px/1.5 "Segoe UI Variable Text","Segoe UI",Manrope,Inter,system-ui,sans-serif;font-weight:520;
+  font-variant-numeric:tabular-nums;min-height:100vh;
+  background:
+    radial-gradient(900px 520px at 12% 8%,rgb(255 214 170/55%),transparent 60%),
+    radial-gradient(800px 600px at 92% 18%,rgb(160 196 180/45%),transparent 62%),
+    radial-gradient(1000px 700px at 60% 110%,rgb(178 110 70/45%),transparent 60%),
+    linear-gradient(160deg,#c9ab92,#a8876e 55%,#8f735f);
+  background-attachment:fixed}
+html[data-theme=dark] body{background:
+    radial-gradient(900px 520px at 12% 8%,rgb(150 90 55/40%),transparent 60%),
+    radial-gradient(800px 600px at 92% 18%,rgb(40 90 80/40%),transparent 62%),
+    linear-gradient(160deg,#3d2f29,#2a201c 60%,#1d1614);background-attachment:fixed}
+:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.wrap{max-width:1360px;padding:22px 26px 44px}
+.rule{display:none}
+/* surfaces en verre */
+.top,.sign,.dash,.logbox,.axis,.dlg,.scene{
+  border:1px solid var(--rim);
+  background:linear-gradient(150deg,var(--gloss),transparent 30% 75%,var(--gloss)),var(--card);
+  box-shadow:inset 1px 1px 1px var(--edge-l),inset -1px -1px 1px var(--edge-s),0 10px 30px rgb(var(--shadow)/16%);
+  -webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3)}
+.top{border-radius:999px;padding:8px 10px 8px 14px;background:linear-gradient(165deg,var(--gloss),transparent 32% 73%,var(--gloss)),var(--rail)}
+h1{font-size:15px;font-weight:850;letter-spacing:.14em;text-transform:uppercase;display:flex;align-items:center;gap:10px}
+h1 .logo{width:40px;height:40px;flex:none;border-radius:11px;box-shadow:0 3px 10px rgb(var(--shadow)/28%)}
+.sub{font-size:11.5px;color:var(--mut);margin:2px 0 0 50px}
+.link,.tbtn,.clock{border-radius:999px;font-size:12px;font-weight:700}
+.link{background:var(--inner);border:1px solid var(--line);color:var(--ink)}
+.tbtn{background:var(--primary);color:var(--primary-ink);border-color:transparent}
+.tbtn:hover{background:var(--primary);color:var(--primary-ink);filter:brightness(1.15)}
+.theme{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--inner);color:var(--ink);
+  font-size:17px;cursor:pointer;display:inline-grid;place-items:center}
+.theme:hover{background:var(--raised)}
+.clock{color:var(--mut2);padding:7px 6px}
+.grid{gap:18px;margin-top:16px}
+@media(min-width:1040px){.grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+.scene{border-radius:28px;padding:10px;overflow:hidden}
+.scene canvas,.scene iframe{border-radius:20px}
+.chip{left:22px;top:22px;background:var(--raised);color:var(--ink);border:1px solid var(--rim);font-size:12px}
+.anim{color:var(--ink)}.anim small{color:var(--mut)}
+/* cartes */
+.sign,.dash,.logbox{border-radius:24px;padding:18px 20px}
+.sign h2,.dash h2,.logbox h2{font-size:14px;font-weight:810;letter-spacing:-.02em;text-transform:none;color:var(--ink);margin:0 0 12px}
+.dash h2{margin:0}
+.axis{border-radius:22px;border-left:1px solid var(--rim);position:relative;overflow:hidden;padding:15px 16px}
+.axis::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:0 4px 4px 0;background:var(--c)}
+.an{font-size:14px;font-weight:810}.ad{color:var(--mut)}
+.state{font-size:17px;font-weight:800}
+.count b{font-size:44px;font-weight:820;letter-spacing:-.06em}
+.count span,.as{color:var(--mut)}
+.bar{background:var(--track)}
+.kpis{gap:8px}
+.kpi{border-radius:16px;background:linear-gradient(144deg,var(--card-l),transparent 66%),var(--inner);border:1px solid var(--rim);
+  box-shadow:inset 0 1px 1px var(--edge-l)}
+.kpi:first-child{color:var(--primary-ink);border-color:var(--primary);
+  background:radial-gradient(ellipse at 5% -20%,rgb(255 255 255/14%),transparent 65%),var(--primary)}
+.kpi:first-child span,.kpi:first-child small{color:var(--primary-ink);opacity:.8}
+.kpi span,.kpi small{color:var(--mut)}
+.kpi b{font-size:24px;font-weight:820;letter-spacing:-.04em}
+.leg{color:var(--mut)}
+.dcv,.tcv{background:var(--plot);border:1px solid var(--line)}
+.share,.track,.res .tr,.qrow .tr{background:var(--track)}
+.shl{color:var(--mut)}.shl b{color:var(--ink)}
+.agent{border-radius:16px;background:var(--inner);border:1px solid var(--line)}
+.agent p{color:var(--mut)}
+.qrow .tr i{background:var(--mut)}.qrow.win .tr i{background:var(--primary)}
+/* ===== Mise en page : en-tête fixe, dock des modes à gauche, simulation pleine largeur ===== */
+.wrap{max-width:1500px;padding:16px 104px 44px 26px}
+.top{position:sticky;top:12px;z-index:30;display:flex;justify-content:space-between;align-items:center}
+.hero{margin-top:16px}
+.hero .scene{height:clamp(420px,66vh,820px);display:flex;justify-content:center;align-items:center}
+.hero .scene canvas{height:100%;width:auto;aspect-ratio:1;max-width:100%}
+.hero .scene iframe{width:100%;height:100%}
+.herobar{display:flex;justify-content:space-between;align-items:center;gap:12px 24px;flex-wrap:wrap;margin:12px 6px 0}
+.herobar .desc{margin:0;font-size:14px;font-weight:650;color:var(--ink)}
+.herobar .anim{margin:0}
+.row1,.row2,.row3{display:grid;gap:16px;margin-top:16px}
+.row0{margin-top:16px}
+.row0 .axes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.row0 .axis{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"an st count" "ad as count" "bar bar bar";align-items:center;gap:2px 18px;padding:14px 20px}
+.row0 .an{grid-area:an}.row0 .ad{grid-area:ad}.row0 .state{grid-area:st;margin:0}.row0 .as{grid-area:as;min-height:0}
+.row0 .count{grid-area:count;min-height:0;justify-content:flex-end}.row0 .bar{grid-area:bar;margin-top:10px}
+.row1{grid-template-columns:minmax(0,1fr)}
+.kbox .kpis{grid-template-columns:repeat(6,minmax(0,1fr));margin-top:10px}
+.row2{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);align-items:start}
+.row2 .col{display:grid;gap:16px}
+.row2 .dhead{margin-bottom:2px}
+.agentbox{display:none}.agentbox.show{display:block}
+.agentbox .agent{margin:0;padding:0;border:0;background:transparent}
+.row3{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+/* dock vertical des modes, au milieu à droite */
+.dock{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:40;display:flex;flex-direction:column;gap:4px;padding:6px;
+  border-radius:999px;border:1px solid var(--rim);
+  background:linear-gradient(165deg,var(--gloss),transparent 32% 73%,var(--gloss)),var(--rail);
+  box-shadow:inset 1px 1px 1px var(--edge-l),inset -1px -1px 1px var(--edge-s),0 10px 30px rgb(var(--shadow)/20%);
+  -webkit-backdrop-filter:blur(16px) saturate(1.35);backdrop-filter:blur(16px) saturate(1.35)}
+.dock .mode{position:relative;width:48px;height:48px;padding:0;border-radius:50%;display:grid;place-items:center;font-weight:800}
+.dock .mode .ic{width:19px;height:19px}
+.dock .lbl{position:absolute;right:calc(100% + 12px);top:50%;transform:translateY(-50%);white-space:nowrap;pointer-events:none;
+  padding:6px 10px;border-radius:9px;background:var(--surface);color:var(--ink);border:1px solid var(--rim);font-size:12px;font-weight:750;
+  box-shadow:0 4px 12px rgb(var(--shadow)/20%);opacity:0;transition:opacity .15s}
+.dock .mode:is(:hover,:focus-visible) .lbl{opacity:1}
+.dock .mode:disabled{opacity:.35}
+.dock .manual{max-height:0;overflow:hidden;opacity:0;display:grid;gap:4px;transition:max-height .3s,opacity .2s,margin .3s}
+.dock .manual.open{max-height:110px;opacity:1;margin-top:4px;padding-top:6px;border-top:1px solid var(--line)}
+.dock .axb{font-size:16px}
+@media(max-width:1100px){.kbox .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.row2,.row3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){
+  .wrap{padding:10px 10px 96px}
+  .top{top:6px;flex-wrap:wrap;gap:8px}
+  .top .right{width:100%;justify-content:flex-start}
+  .hero .scene{height:auto}.hero .scene canvas{width:100%;height:auto}.hero .scene iframe{aspect-ratio:1;height:auto}
+  .row0 .axes{grid-template-columns:minmax(0,1fr)}.kbox .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dock{top:auto;bottom:10px;right:auto;left:50%;transform:translateX(-50%);flex-direction:row;padding:5px}
+  .dock .mode{width:44px;height:44px}
+  .dock .lbl{display:none}
+  .dock .manual{max-height:none;max-width:0;display:flex}
+  .dock .manual.open{max-width:110px;margin:0 0 0 4px;padding:0 0 0 6px;border-top:0;border-left:1px solid var(--line)}
+}
+/* pastille de connexion unique */
+.conn{position:relative;display:inline-flex;align-items:center;gap:8px;padding:8px 13px;border-radius:999px;cursor:default;
+  background:var(--inner);border:1px solid var(--line);font-size:12px;font-weight:750;color:var(--ink)}
+.conn .dot{width:9px;height:9px}
+.conn[data-s=ok]>.dot{background:var(--grn);animation:pulse 1.8s infinite}
+.conn[data-s=warn]>.dot{background:var(--org)}
+.conn[data-s=bad]>.dot{background:var(--red)}
+.connpop{position:absolute;right:0;top:calc(100% + 8px);display:none;gap:6px;padding:8px;border-radius:16px;background:var(--surface);
+  border:1px solid var(--rim);box-shadow:0 10px 26px rgb(var(--shadow)/25%);min-width:230px;z-index:50}
+.conn:is(:hover,:focus-within) .connpop{display:grid}
+.connpop .link{display:flex}
+/* 5. cadre de la carte en verre clair, comme les autres panneaux */
+.hero .scene{background:linear-gradient(150deg,var(--gloss),transparent 30% 75%,var(--gloss)),var(--card)!important;padding:10px}
+.hero .scene iframe{background:var(--plot)!important}
+/* icônes au trait */
+.ic{width:17px;height:17px;flex:none;vertical-align:-3px}
+.mode .ic{width:16px;height:16px;opacity:.9}
+.tbtn,.ghost,.btn{display:inline-flex;align-items:center;gap:7px}
+.tbtn .ic,.ghost .ic,.btn .ic{width:15px;height:15px}
+.theme .ic,.x .ic{width:18px;height:18px}
+.x{display:inline-grid;place-items:center}
+/* boutons : pilules, action principale foncée */
+.modes{gap:6px;padding:4px;border-radius:20px;background:var(--inner);border:1px solid var(--rim);box-shadow:inset 0 1px 0 var(--gloss)}
+.mode{border-radius:999px;background:transparent;border:1px solid transparent;color:var(--ink);font-size:12.5px;font-weight:750;padding:9px 10px}
+.mode:hover{background:var(--raised)}
+.mode.act{background:var(--primary);color:var(--primary-ink);border-color:var(--primary)}
+.mode[data-m=stop]{color:var(--coral)}
+.mode[data-m=stop].act{background:var(--coral);border-color:var(--coral);color:#fff}
+.manual .modes{background:transparent;border:0;box-shadow:none;padding:0}
+.btn{border-radius:999px;background:var(--primary);color:var(--primary-ink);font-size:12.5px;font-weight:790;padding:9px 16px}
+.ghost{border-radius:999px;background:var(--raised);border:1px solid var(--rim);color:var(--ink);font-weight:790}
+.ghost:hover{background:var(--surface)}
+.desc,.est,.stat span,.tstat,.facts,.fine,.qh{color:var(--mut2)}
+.tstat b{color:var(--ink)}
+.stat,.note{border-radius:14px;background:var(--inner);border:1px solid var(--line)}
+input[type=range]{accent-color:var(--primary)}
+#f0{background:var(--s1)}#f1{background:var(--s2)}.track i{background:var(--s1)}
+.sw{background:var(--track);border-color:var(--line)}
+.sw::after{background:var(--raised)}
+.sw:checked{background:var(--teal);border-color:var(--teal)}
+.sw:checked::after{background:#fff}
+.log li{border-top-color:var(--line)}.log time,.log .empty{color:var(--mut)}
+.toast{background:var(--primary);color:var(--primary-ink)}
+.ov{background:rgb(30 21 17/45%);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.dlg{border-radius:26px;background:var(--surface)}
+.x{border:1px solid var(--line);background:var(--inner);color:var(--ink)}
+.tabs .mode{border:1px solid var(--line)}
+.res .tr i{background:var(--mut)}.res .tr i.me{background:var(--primary)}
+.sub{font-size:12.5px}
+.kpi span,.kpi small,.leg,.shl,.ad,.as,.log time{font-size:12.5px}
+.chip{font-size:12.5px}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .top,.sign,.dash,.logbox,.axis,.scene{background:var(--surface)}}
+@media(prefers-reduced-transparency:reduce){.top,.sign,.dash,.logbox,.axis,.dlg,.scene{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}}
+@media(max-width:760px){.top{border-radius:24px}.sub{margin-left:0}.wrap{padding:12px 12px 30px}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
     <div>
-      <h1>Carrefour à 4 feux</h1>
-      <p class="sub">Axe 1 : feux A et C. Axe 2 : feux B et D.</p>
+      <h1><svg class="logo" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 64 64"><defs><linearGradient id="lgF" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b2f29"/><stop offset="1" stop-color="#15100e"/></linearGradient><radialGradient id="lgH" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#27dc6e" stop-opacity=".55"/><stop offset="1" stop-color="#27dc6e" stop-opacity="0"/></radialGradient></defs><rect width="64" height="64" rx="16" fill="url(#lgF)"/><rect x=".75" y=".75" width="62.5" height="62.5" rx="15.25" fill="none" stroke="#fff6e9" stroke-opacity=".16" stroke-width="1.5"/><path d="M0 45 L64 31 M14 64 L38 0" stroke="#fff6e9" stroke-opacity=".07" stroke-width="9"/><rect x="15" y="11" width="19" height="43" rx="9.5" fill="#0d0a09" stroke="#fff6e9" stroke-opacity=".28" stroke-width="1.2"/><circle cx="24.5" cy="21" r="5" fill="#ff4b3e" opacity=".42"/><circle cx="24.5" cy="32.5" r="5" fill="#ffa726" opacity=".42"/><circle cx="24.5" cy="44" r="10" fill="url(#lgH)"/><circle cx="24.5" cy="44" r="5" fill="#27dc6e"/><circle cx="23" cy="42.5" r="1.4" fill="#fff" opacity=".7"/><g fill="none" stroke="#75dac0" stroke-width="3.2" stroke-linecap="round"><path d="M40 22.5a6 6 0 0 1 6 6"/><path d="M40 14.5a14 14 0 0 1 14 14"/></g><circle cx="40.5" cy="28" r="2.6" fill="#75dac0"/></svg>Carrefour intelligent</h1>
+      <p class="sub">Av. Ben Badis × Rue Brahim Roudani, El Jadida · Axe 1 : feux A et C · Axe 2 : feux B et D</p>
     </div>
     <div class="right">
-      <button class="tbtn" id="dqnBtn" onclick="openDqn()" aria-haspopup="dialog">📈 Entraînement DQN</button>
-      <div class="link" id="sumoLink" role="status"><span class="dot"></span><span id="sumoTxt">SUMO non connecté</span></div>
-      <div class="link" id="link" role="status"><span class="dot"></span><span id="linkTxt">Connexion…</span></div>
+      <span class="clock" id="clock" aria-hidden="true"></span>
+      <button class="theme" id="themeBtn" onclick="toggleTheme()" aria-label="Changer de thème"></button>
+      <button class="tbtn" id="dqnBtn" onclick="openDqn()" aria-haspopup="dialog"><i class="ic" data-ic="courbe"></i>Entraînement DQN</button>
+      <div class="conn" id="conn" tabindex="0" role="status" aria-describedby="connPop">
+        <span class="dot"></span><span id="connTxt">Connexion…</span>
+        <div class="connpop" id="connPop" role="tooltip">
+          <div class="link" id="link"><span class="dot"></span><span id="linkTxt">Connexion…</span></div>
+          <div class="link" id="sumoLink"><span class="dot"></span><span id="sumoTxt">SUMO non connecté</span></div>
+          <div class="link" id="mqttLink" style="display:none"><span class="dot"></span><span id="mqttTxt">MQTT</span></div>
+        </div>
+      </div>
     </div>
   </header>
   <div class="rule"></div>
 
-  <div class="grid">
-    <section class="colL">
-      <div class="scene" id="scene">
-        <canvas id="cv" width="400" height="400" aria-label="Plan animé du carrefour"></canvas>
-        <iframe id="sumoFrame" title="Simulation SUMO en direct" style="display:none;width:100%;aspect-ratio:4/3;border:0;background:#12161a" loading="lazy"></iframe>
-        <div class="chip" id="chip">Mode …</div>
-      </div>
-      <label class="anim" id="animLbl">
-        <input type="checkbox" class="sw" id="anim" checked>
-        <span>Animer les voitures<small>Elles s'arrêtent et repartent selon les feux réels de l'ESP32.</small></span>
-      </label>
-    </section>
-
-    <section class="colR">
-      <div class="axes">
+  <!-- 1. État des deux axes, en haut -->
+  <section class="row0">
+    <div class="axes">
         <div class="axis" id="ax0">
           <div class="an">Axe 1</div><div class="ad">Feux A et C</div>
           <div class="state" id="st0">–</div>
@@ -193,26 +414,73 @@ input[type=range]:disabled{opacity:.45}
           <div class="bar"><i id="b1"></i></div>
         </div>
       </div>
+  </section>
 
-      <div class="sign">
-        <h2>Mode de fonctionnement</h2>
-        <div class="modes" role="group" aria-label="Mode de fonctionnement">
-          <button class="mode" data-m="auto" onclick="setMode('auto')"><span>🔁</span>Automatique</button>
-          <button class="mode" data-m="smart" onclick="setMode('smart')"><span>🧠</span>Intelligent</button>
-          <button class="mode" data-m="dqn" id="mDqn" onclick="setMode('dqn')"><span>🤖</span>DQN (SUMO)</button>
-          <button class="mode" data-m="manual" onclick="setMode('manual')"><span>✋</span>Manuel</button>
-          <button class="mode" data-m="night" onclick="setMode('night')"><span>🌙</span>Nuit</button>
-          <button class="mode" data-m="stop" onclick="setMode('stop')"><span>⛔</span>Stop</button>
+  <!-- 2. Simulation : toute la largeur -->
+  <section class="hero">
+    <div class="scene" id="scene">
+      <canvas id="cv" width="400" height="400" aria-label="Plan animé du carrefour"></canvas>
+      <iframe id="sumoFrame" title="Simulation SUMO en direct" style="display:none;border:0;background:#0e1319" loading="lazy"></iframe>
+      <div class="chip" id="chip">Mode …</div>
+    </div>
+    <div class="herobar">
+      <p class="desc" id="desc"></p>
+      <label class="anim" id="animLbl">
+        <input type="checkbox" class="sw" id="anim" checked>
+        <span>Animer les voitures<small>Elles s'arrêtent et repartent selon les feux réels de l'ESP32.</small></span>
+      </label>
+    </div>
+  </section>
+
+  <!-- 3. Indicateurs -->
+  <section class="row1">
+    <div class="dash kbox">
+      <div class="dhead">
+        <h2>Indicateurs</h2>
+        <button class="ghost" onclick="exportCsv()" title="Les 10 dernières minutes, une ligne par seconde"><i class="ic" data-ic="export"></i>Exporter CSV</button>
+      </div>
+        <div class="kpis">
+          <div class="kpi"><span id="kAttL">Attente moyenne</span><b id="kAtt">–</b><small id="kAttS"></small></div>
+          <div class="kpi"><span id="kDebitL">Débit</span><b id="kDebit">–</b><small>véhicules / min</small></div>
+          <div class="kpi"><span>File la plus longue</span><b id="kMax">–</b><small id="kMaxS">sur 3 min</small></div>
+          <div class="kpi"><span>Cycles</span><b id="kCy">–</b><small id="kCyS">durée moy. –</small></div>
+          <div class="kpi"><span>Signal Wi-Fi</span><b id="kRssi">–</b><small id="kRssiS"></small></div>
+          <div class="kpi"><span>En service depuis</span><b id="kUp">–</b><small id="kHeap"></small></div>
         </div>
-        <p class="desc" id="desc"></p>
-        <div class="manual" id="manual">
-          <div class="modes">
-            <button class="mode" id="mb0" onclick="manual(0)">Vert pour l'axe 1</button>
-            <button class="mode" id="mb1" onclick="manual(1)">Vert pour l'axe 2</button>
-          </div>
+    </div>
+  </section>
+
+  <!-- 3. Files d'attente, agent DQN et journal -->
+  <section class="row2">
+    <div class="dash chart">
+      <div class="dhead"><h2>Files d'attente · 3 dernières minutes</h2></div>
+        <div class="leg" aria-hidden="true">
+          <span><i style="background:var(--s1)"></i>File axe 1</span>
+          <span><i style="background:var(--s2)"></i>File axe 2</span>
+          <span><i style="background:linear-gradient(90deg,var(--s1) 50%,var(--s2) 50%);height:8px"></i>Bande du bas : axe au vert</span>
+        </div>
+        <canvas class="dcv" id="dcv" width="680" height="250" role="img" aria-label="Véhicules en attente sur chaque axe pendant les 3 dernières minutes"></canvas>
+        <div class="shl"><span>Part du vert, axe 1 : <b id="sh0">–</b></span><span>axe 2 : <b id="sh1">–</b></span></div>
+        <div class="share" aria-hidden="true"><i id="shb0" style="background:var(--s1);width:50%"></i><i id="shb1" style="background:var(--s2);width:50%"></i></div>
+    </div>
+    <div class="col">
+      <div class="dash agentbox">
+        <div class="agent" id="agent" aria-live="polite">
+          <h3>Agent DQN : dernière décision</h3>
+          <div class="qrow" id="qr0"><span>Axe 1 au vert</span><span class="tr"><i id="qb0"></i></span><b id="qv0">–</b></div>
+          <div class="qrow" id="qr1"><span>Axe 2 au vert</span><span class="tr"><i id="qb1"></i></span><b id="qv1">–</b></div>
+          <p id="agentTxt"></p>
         </div>
       </div>
+      <div class="logbox">
+        <h2>Journal</h2>
+        <ol class="log" id="log"><li class="empty">Les changements de feux et de mode apparaîtront ici.</li></ol>
+      </div>
+    </div>
+  </section>
 
+  <!-- 4. Réglages -->
+  <section class="row3">
       <div class="sign">
         <h2>Module intelligent</h2>
         <div class="q">
@@ -240,7 +508,6 @@ input[type=range]:disabled{opacity:.45}
         <div class="note" id="smartNote">Le mode Intelligent n'est pas actif. Les durées de vert ne s'adaptent pas au trafic.
           <br><button class="btn" onclick="setMode('smart')">Activer le mode Intelligent</button></div>
       </div>
-
       <div class="sign">
         <h2>Durées des feux</h2>
         <div class="set"><label for="sg">Vert</label><input type="range" id="sg" min="3" max="30" value="5" oninput="$('vg').textContent=this.value"><b><span id="vg">5</span> s</b></div>
@@ -248,22 +515,28 @@ input[type=range]:disabled{opacity:.45}
         <div class="set"><label for="sr">Tout rouge</label><input type="range" id="sr" min="0" max="3" value="1" oninput="$('vr').textContent=this.value"><b><span id="vr">1</span> s</b></div>
         <button class="btn" onclick="saveCfg()">Enregistrer les durées</button>
       </div>
-
-      <div class="logbox">
-        <h2>Journal</h2>
-        <ol class="log" id="log"><li class="empty">Les changements de feux et de mode apparaîtront ici.</li></ol>
-      </div>
-    </section>
-  </div>
+  </section>
 </div>
+<nav class="dock" aria-label="Mode de fonctionnement">
+  <button class="mode" data-m="auto" onclick="setMode('auto')" aria-label="Automatique"><i class="ic" data-ic="auto"></i><span class="lbl">Automatique</span></button>
+  <button class="mode" data-m="smart" onclick="setMode('smart')" aria-label="Intelligent"><i class="ic" data-ic="smart"></i><span class="lbl">Intelligent</span></button>
+  <button class="mode" data-m="dqn" id="mDqn" onclick="setMode('dqn')" aria-label="DQN (SUMO)"><i class="ic" data-ic="dqn"></i><span class="lbl">DQN (SUMO)</span></button>
+  <button class="mode" data-m="manual" onclick="setMode('manual')" aria-label="Manuel"><i class="ic" data-ic="manual"></i><span class="lbl">Manuel</span></button>
+  <button class="mode" data-m="night" onclick="setMode('night')" aria-label="Nuit"><i class="ic" data-ic="night"></i><span class="lbl">Nuit</span></button>
+  <button class="mode" data-m="stop" onclick="setMode('stop')" aria-label="Stop"><i class="ic" data-ic="stop"></i><span class="lbl">Stop</span></button>
+  <div class="manual" id="manual">
+    <button class="mode axb" id="mb0" onclick="manual(0)" aria-label="Vert pour l'axe 1">1<span class="lbl">Vert pour l'axe 1</span></button>
+    <button class="mode axb" id="mb1" onclick="manual(1)" aria-label="Vert pour l'axe 2">2<span class="lbl">Vert pour l'axe 2</span></button>
+  </div>
+</nav>
 <div class="toast" id="toast" role="status"></div>
 <div class="ov" id="ov" onclick="if(event.target===this)closeDqn()">
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt">
     <div class="dh">
       <h2 id="dt">Entraînement de l'agent DQN</h2>
-      <button class="x" id="dx" onclick="closeDqn()" aria-label="Fermer">✕</button>
+      <button class="x" id="dx" onclick="closeDqn()" aria-label="Fermer"><i class="ic" data-ic="fermer"></i></button>
     </div>
-    <p class="desc">Un agent apprend, par essais dans le simulateur SUMO, quel axe mettre au vert toutes les 5 secondes. À chaque épisode (30 minutes de trafic simulé, avec une heure de pointe), il reçoit une récompense négative proportionnelle à l'attente des voitures arrêtées. Au fil des épisodes, il cherche à la réduire.</p>
+    <p class="desc">Un agent apprend, par essais dans le simulateur SUMO, quel axe mettre au vert toutes les 5 secondes. À chaque épisode (30 minutes de trafic simulé, avec une heure de pointe), il est récompensé quand l'attente des voitures proches du carrefour baisse. Au fil des épisodes, il cherche à la réduire.</p>
     <div class="tabs" role="group" aria-label="Courbe affichée">
       <button class="mode act" data-t="w" onclick="dqnTab('w')">Attente moyenne</button>
       <button class="mode" data-t="r" onclick="dqnTab('r')">Récompense</button>
@@ -275,16 +548,17 @@ input[type=range]:disabled{opacity:.45}
       <span>ε = <b id="tep">0.05</b></span>
       <span id="tph"></span>
     </div>
-    <div class="tctl"><button class="btn" id="tplay" onclick="playDqn()">▶ Rejouer l'entraînement</button></div>
+    <div class="tctl"><button class="btn" id="tplay" onclick="playDqn()"><i class="ic" data-ic="lecture"></i>Rejouer l'entraînement</button></div>
     <p class="fine" id="tnote"></p>
     <h3>Résultat après entraînement</h3>
     <div class="res" id="res"></div>
     <p class="fine">Attente moyenne par véhicule, mesurée dans SUMO sur 3 essais de 30 minutes que l'agent n'a jamais vus. Ce sont des résultats de simulation, pas des mesures sur le montage.</p>
     <h3>Comment l'agent est construit</h3>
     <ul class="facts">
-      <li><b>Ce qu'il voit :</b> voitures arrêtées et présentes sur chaque axe, axe au vert, durée du vert (7 nombres).</li>
+      <li><b>Ce qu'il voit :</b> près de la ligne d'arrêt, comme des capteurs : voitures arrêtées à moins de 100 m, voitures présentes à moins de 150 m et attente la plus longue sur chaque axe, plus l'axe au vert et la durée du vert (9 nombres).</li>
       <li><b>Ce qu'il choisit :</b> l'axe 1 (feux A et C) ou l'axe 2 (feux B et D) au vert.</li>
-      <li><b>Son cerveau :</b> réseau de neurones 7 → 64 → 64 → 2, mémoire d'expériences, réseau cible.</li>
+      <li><b>Sa récompense :</b> la baisse de l'attente cumulée des voitures proches du carrefour. Elle est positive quand des voitures qui attendaient passent.</li>
+      <li><b>Son cerveau :</b> réseau de neurones 9 → 64 → 64 → 2, mémoire d'expériences, réseau cible, Double DQN.</li>
       <li><b>Son entraînement :</b> 100 épisodes avec un trafic différent à chaque fois.</li>
     </ul>
   </div>
@@ -292,6 +566,24 @@ input[type=range]:disabled{opacity:.45}
 
 <script>
 const $=id=>document.getElementById(id);
+/* Icônes au trait, dessinées en SVG (inspirées de Lucide, licence ISC) : nettes à toutes les tailles, sans emoji */
+const IC={
+  auto:'<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  smart:'<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+  dqn:'<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/>',
+  manual:'<path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
+  night:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  stop:'<path d="M7.86 2h8.28L22 7.86v8.28L16.14 22H7.86L2 16.14V7.86z"/><path d="m15 9-6 6M9 9l6 6"/>',
+  courbe:'<path d="M22 7 13.5 15.5 8.5 10.5 2 17"/><path d="M16 7h6v6"/>',
+  export:'<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+  fermer:'<path d="M18 6 6 18M6 6l12 12"/>',
+  lune:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  soleil:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  lecture:'<path d="M6 3l14 9-14 9z"/>',
+  arret:'<rect x="5" y="5" width="14" height="14" rx="2"/>'
+};
+const icone=n=>'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[n]+'</svg>';
+document.querySelectorAll("i[data-ic]").forEach(e=>{e.outerHTML=icone(e.dataset.ic);});
 const MODES={auto:"Automatique",smart:"Intelligent",manual:"Manuel",night:"Nuit",stop:"Stop",dqn:"DQN"};
 const DESC={
   auto:"Cycle fixe : vert, orange, puis rouge, avec les durées réglées plus bas.",
@@ -342,7 +634,18 @@ function logAdd(txt,color){
 }
 
 /* ---------- Lecture de l'état ---------- */
-function setLink(ok){$("link").classList.toggle("on",ok);set("linkTxt",ok?"Connecté à l'ESP32":"ESP32 injoignable");}
+function setLink(ok){$("link").classList.toggle("on",ok);set("linkTxt",ok?"Connecté à l'ESP32":"ESP32 injoignable");majConn();}
+// Une seule pastille : vert = tout va bien, orange = un service manque, rouge = carte injoignable
+function majConn(){
+  const esp=$("link").classList.contains("on"),sumo=$("sumoLink").classList.contains("on");
+  const mqOn=$("mqttLink").style.display!=="none",mq=$("mqttLink").classList.contains("on");
+  let t,c;
+  if(!esp){t="ESP32 injoignable";c="bad";}
+  else if(mqOn&&!mq){t="MQTT déconnecté";c="warn";}
+  else if(!sumo){t="ESP32 connecté · sans SUMO";c="ok";}
+  else{t="Tout est connecté";c="ok";}
+  set("connTxt",t);$("conn").dataset.s=c;
+}
 async function poll(){
   if(busy)return;busy=true;
   try{
@@ -353,7 +656,7 @@ async function poll(){
 }
 function onStatus(){
   const m=S.mode,sumo=!!S.sumo;
-  document.querySelectorAll(".modes .mode[data-m]").forEach(b=>{
+  document.querySelectorAll(".dock .mode[data-m]").forEach(b=>{
     const a=b.dataset.m===m;b.classList.toggle("act",a);b.setAttribute("aria-pressed",a);
   });
   $("mDqn").disabled=!sumo&&m!=="dqn";
@@ -366,6 +669,7 @@ function onStatus(){
   sf.style.display=showingSumo?"block":"none";
   cv.style.display=showingSumo?"none":"block";
   $("animLbl").style.display=showingSumo?"none":"flex";
+  $("chip").style.display=showingSumo?"none":"";      // la vue SUMO affiche déjà le mode
   $("sumoLink").classList.toggle("on",sumo);$("sumoLink").classList.toggle("sumo",sumo);
   set("sumoTxt",sumo?"SUMO connecté":"SUMO non connecté");
   $("scene").classList.toggle("night",m==="night");
@@ -394,8 +698,118 @@ function onStatus(){
     }
   }
   prevL=S.l.slice();prevMode=m;prevSumo=sumo;
+  const mq=S.sys?S.sys.mqtt:null;
+  $("mqttLink").style.display=(mq===null||mq===undefined)?"none":"inline-flex";
+  $("mqttLink").classList.toggle("on",mq===true);
+  set("mqttTxt",mq?"MQTT connecté":"MQTT déconnecté");
+  majConn();
   renderAxes();
 }
+
+/* ---------- Tableau de bord ---------- */
+const H=[],HMAX=600,VUE=180;
+const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function setTheme(t){document.documentElement.dataset.theme=t;$("themeBtn").innerHTML=icone(t==="dark"?"soleil":"lune");
+  $("themeBtn").title=t==="dark"?"Thème clair":"Thème sombre";try{localStorage.setItem("theme",t);}catch(e){}drawDash();if($("ov").classList.contains("open"))drawTrain();}
+function toggleTheme(){setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");}
+let R=null,rBusy=false,cycT=[];
+async function pollSumo(){   // statistiques et agent DQN, lus sur le PC qui fait tourner SUMO
+  if(!S||!S.sumo||!S.url){R=null;return;}
+  if(rBusy)return;rBusy=true;
+  try{const r=await fetch(S.url+"/api/resume",{cache:"no-store"});R=r.ok?await r.json():null;}catch(e){R=null;}
+  rBusy=false;
+}
+function record(){
+  if(!S)return;
+  const g=S.l[0]===2?0:(S.l[1]===2?1:-1);
+  if(H.length&&S.cycles>H[H.length-1].cy)cycT.push(Date.now());
+  while(cycT.length>11)cycT.shift();
+  H.push({t:Date.now(),c:[S.c[0],S.c[1]],g,m:S.mode,cy:S.cycles,p:S.passed[0]+S.passed[1],
+         s:R&&R.stats?R.stats.sortis:null,a:R&&R.stats?R.stats.attente_moy:null});
+  while(H.length>HMAX)H.shift();
+  renderDash();
+}
+function fmtDuree(s){s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+" h "+String(m).padStart(2,"0"):(m?m+" min "+String(s%60).padStart(2,"0"):s+" s");}
+function renderDash(){
+  const n=H.length;if(!n)return;
+  const last=H[n-1],ago=H[Math.max(0,n-61)],dt=(last.t-ago.t)/60000;
+  // débit : véhicules sortis de SUMO si connecté, sinon véhicules passés comptés par l'ESP32
+  let deb="–";
+  if(dt>0.05){
+    if(last.s!==null&&ago.s!==null)deb=((last.s-ago.s)/dt).toFixed(1);
+    else if(last.s===null&&ago.s===null)deb=((last.p-ago.p)/dt).toFixed(1);
+  }
+  set("kDebit",deb.replace(".",","));set("kDebitL",last.s!==null?"Débit (SUMO)":"Débit");
+  // avec SUMO : attente moyenne mesurée ; sans SUMO : véhicules en attente maintenant (toujours rempli)
+  if(R&&R.stats){set("kAttL","Attente moyenne");set("kAtt",R.stats.attente_moy.toFixed(1).replace(".",",")+" s");set("kAttS",R.stats.sortis+" véhicules arrivés (SUMO)");}
+  else{set("kAttL","En attente maintenant");set("kAtt",S.c[0]+S.c[1]);set("kAttS","véhicules, axes 1 et 2");}
+  const w=H.slice(-VUE);let mx=0,ax=0;
+  for(const h of w)for(let a=0;a<2;a++)if(h.c[a]>mx){mx=h.c[a];ax=a;}
+  set("kMax",mx);set("kMaxS",mx?"axe "+(ax+1)+", sur 3 min":"sur 3 min");
+  set("kCy",S.cycles);
+  set("kCyS",cycT.length>1?"cycle moy. "+Math.round((cycT[cycT.length-1]-cycT[0])/(cycT.length-1)/1000)+" s":"cycle moy. –");
+  const sy=S.sys||{};
+  if(sy.rssi){const q=sy.rssi>-60?"excellent":(sy.rssi>-70?"bon":(sy.rssi>-80?"faible":"très faible"));set("kRssi",sy.rssi+" dBm");set("kRssiS",q);}
+  else{set("kRssi","Point d'accès");set("kRssiS","réseau Carrefour-ESP32");}
+  set("kUp",sy.up!==undefined?fmtDuree(sy.up):"–");
+  set("kHeap",sy.heap?"mémoire libre "+Math.round(sy.heap/1024)+" Ko":"");
+  let g0=0,g1=0;for(const h of w){if(h.g===0)g0++;else if(h.g===1)g1++;}
+  const tg=g0+g1;
+  set("sh0",tg?Math.round(g0/tg*100)+" %":"–");set("sh1",tg?Math.round(g1/tg*100)+" %":"–");
+  $("shb0").style.width=(tg?g0/tg*100:50)+"%";$("shb1").style.width=(tg?g1/tg*100:50)+"%";
+  // agent DQN
+  const d=R&&R.dqn;
+  $("agent").classList.toggle("show",!!(d&&S.mode==="dqn"));
+  document.querySelector(".agentbox").classList.toggle("show",!!(d&&S.mode==="dqn"));
+  if(d&&d.q){
+    const lo=Math.min(...d.q),hi=Math.max(...d.q),span=Math.max(1e-6,hi-lo);
+    for(let a=0;a<2;a++){
+      $("qr"+a).classList.toggle("win",a===d.axe);
+      $("qb"+a).style.width=(25+75*(d.q[a]-lo)/span)+"%";
+      set("qv"+a,d.q[a].toFixed(2).replace(".",","));
+    }
+    set("agentTxt",`À t = ${Math.round(d.t)} s de simulation, l'agent a choisi l'axe ${d.axe+1}. Voitures arrêtées à moins de 100 m : ${d.arretes[0]} (axe 1), ${d.arretes[1]} (axe 2). Attente la plus longue : ${Math.round(d.attente_max[0])} s et ${Math.round(d.attente_max[1])} s. La barre la plus longue est l'action que l'agent juge la meilleure (valeur Q).`);
+  }
+  drawDash();
+}
+function drawDash(){
+  const c=$("dcv"),x=c.getContext("2d"),dpr=window.devicePixelRatio||1,w=c.clientWidth||680,h=c.clientHeight||250;
+  if(c.width!==Math.round(w*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);}
+  x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
+  const L=34,Rr=w-10,T=12,B=h-44,BAND=B+12,now=H.length?H[H.length-1].t:Date.now();
+  const pts=H.filter(p=>now-p.t<=VUE*1000);
+  let hi=4;for(const p of pts)hi=Math.max(hi,p.c[0],p.c[1]);hi=Math.ceil(hi/4)*4;   // multiple de 4 : graduations entières
+  const px=t=>Rr-(Rr-L)*(now-t)/(VUE*1000),py=v=>B-(B-T)*v/hi;
+  const AX=[cssv("--s1"),cssv("--s2")],MUT=cssv("--mut");
+  x.font="12px 'Segoe UI',sans-serif";x.fillStyle=MUT;x.strokeStyle=cssv("--grid");x.lineWidth=1;
+  x.textAlign="right";x.textBaseline="middle";
+  for(let k=0;k<=4;k++){const v=hi*k/4,y=py(v);x.beginPath();x.moveTo(L,y);x.lineTo(Rr,y);x.stroke();x.fillText(Math.round(v),L-6,y);}
+  x.textAlign="center";x.textBaseline="top";
+  for(const s of [180,120,60,0])x.fillText(s?"-"+(s/60)+" min":"maintenant",Math.min(Rr-30,Math.max(L+20,px(now-s*1000))),BAND+14);
+  // bande : quel axe est au vert
+  for(let i=0;i<pts.length;i++){
+    const p=pts[i],x0=px(p.t),x1=i+1<pts.length?px(pts[i+1].t):Rr;
+    x.fillStyle=p.g<0?cssv("--track"):AX[p.g];x.fillRect(x0,BAND,Math.max(1,x1-x0),8);
+  }
+  for(let a=0;a<2;a++){
+    x.strokeStyle=AX[a];x.lineWidth=2.4;x.lineJoin="round";x.beginPath();
+    pts.forEach((p,i)=>i?x.lineTo(px(p.t),py(p.c[a])):x.moveTo(px(p.t),py(p.c[a])));
+    x.stroke();
+    if(pts.length){const p=pts[pts.length-1];x.fillStyle=AX[a];x.beginPath();x.arc(px(p.t),py(p.c[a]),3.5,0,7);x.fill();}
+  }
+  if(!pts.length){x.fillStyle=MUT;x.textAlign="center";x.textBaseline="middle";x.fillText("En attente des premières mesures…",(L+Rr)/2,(T+B)/2);}
+}
+function exportCsv(){
+  if(!H.length){toast("Pas encore de mesures");return;}
+  const l=["heure;mode;file_axe1;file_axe2;axe_au_vert;cycles;vehicules_passes_esp32;vehicules_arrives_sumo;attente_moy_sumo_s"];
+  for(const h of H)l.push([new Date(h.t).toLocaleTimeString("fr-FR"),h.m,h.c[0],h.c[1],h.g<0?"":h.g+1,h.cy,h.p,h.s??"",h.a??""].join(";"));
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob(["\ufeff"+l.join("\n")],{type:"text/csv"}));
+  a.download="carrefour_"+new Date().toISOString().slice(0,19).replace(/[:T]/g,"-")+".csv";
+  document.body.appendChild(a);a.click();a.remove();
+  toast("Fichier CSV téléchargé");
+}
+window.addEventListener("resize",drawDash);
 
 /* ---------- Comptes à rebours ---------- */
 function remNow(){return S&&S.rem>=0?Math.max(0,S.rem-(performance.now()-tPoll)):-1;}
@@ -571,14 +985,14 @@ function frame(now){
 requestAnimationFrame(frame);
 
 /* ---------- Entraînement du DQN ---------- */
-const TW=[11.89,35.07,13.26,11.08,8.89,7.57,9.92,7.56,9.22,10.03,16.21,12.27,12.14,8.0,10.42,6.72,14.39,9.39,10.32,11.63,8.36,7.26,8.3,6.92,11.79,16.57,8.35,11.66,8.27,11.85,7.3,11.22,6.79,9.65,11.01,9.94,12.41,7.34,6.85,7.47,5.18,10.91,10.24,5.74,7.67,7.56,9.94,5.58,5.97,7.32,4.8,11.25,8.03,9.39,6.46,5.2,7.42,12.28,7.8,5.63,5.82,7.35,10.69,10.13,6.27,9.45,8.89,6.12,10.76,5.26,8.13,7.07,12.3,8.73,5.67,10.21,6.07,5.72,8.67,6.69,8.34,10.19,8.04,11.88,8.4,6.4,7.2,5.33,7.55,10.49,8.16,6.9,9.28,4.81,9.54,6.99,7.57,8.77,13.4,7.65];
-const TR=[-116.64,-213.51,-78.68,-117.65,-51.02,-41.87,-45.8,-38.6,-38.74,-96.65,-63.26,-47.01,-88.22,-31.86,-40.2,-45.44,-63.13,-29.93,-68.99,-2218.6,-41.86,-29.73,-26.77,-32.6,-2190.29,-185.84,-73.21,-99.38,-48.42,-38.2,-38.67,-41.66,-42.43,-44.23,-93.33,-24.88,-32.49,-31.53,-13.01,-45.4,-32.9,-844.4,-39.01,-22.61,-14.97,-21.89,-90.47,-28.12,-34.86,-25.32,-22.82,-114.42,-42.65,-29.21,-34.99,-23.33,-26.14,-215.12,-43.36,-31.98,-30.82,-39.42,-23.03,-81.76,-21.7,-49.46,-82.31,-36.33,-35.11,-29.98,-41.0,-11.47,-131.59,-26.03,-41.8,-26.06,-25.14,-28.34,-20.57,-12.22,-15.25,-57.14,-4608.38,-95.11,-38.17,-26.28,-18.47,-5067.05,-11.88,-44.71,-26.3,-49.83,-32.51,-19.08,-52.46,-16.62,-28.42,-67.8,-128.43,-11.8];
+const TW=[15.53,18.16,11.38,13.22,9.49,7.93,11.17,7.6,8.28,11.51,17.07,11.68,14.57,8.75,11.36,8.64,15.47,11.14,11.24,17.21,10.51,8.62,8.95,7.69,12.6,16.15,9.86,11.64,8.34,11.81,9.2,13.01,8.07,10.78,11.97,10.63,13.34,10.0,8.3,9.02,12.27,10.48,10.37,7.28,10.13,11.0,12.98,8.26,8.49,11.77,9.15,13.91,8.71,11.78,9.56,6.38,9.33,11.59,8.4,7.84,7.09,6.91,11.7,9.12,8.24,11.12,10.83,8.23,13.75,8.23,9.06,8.5,9.93,9.86,6.35,11.72,5.73,6.61,10.8,8.29,10.1,10.48,11.51,8.99,9.19,8.47,8.54,7.49,10.08,12.9,9.96,8.36,12.17,10.05,9.94,10.32,8.73,10.73,18.13,9.63];
+const TR=[-0.85,-9.43,-0.05,-2.6,-0.45,-0.04,-0.05,-0.09,-1107.31,-1.2,-0.04,-7.95,-2.54,-0.1,0.0,-1.06,-0.12,-0.06,-0.17,-788.2,0.0,0.0,-0.02,-1.09,-1.82,-2.23,-626.95,-738.82,-0.03,-0.04,-0.93,-0.52,-1.07,-0.04,-0.53,0.0,-0.0,-0.55,-0.85,-0.19,-0.3,-71.68,-0.02,-0.04,-0.08,-0.18,-1.6,-0.11,-1.09,-0.45,-1275.39,-476.24,-473.4,-0.0,-1.43,-0.35,-0.99,-1.28,-0.02,-0.36,-0.45,-0.0,-0.67,-0.36,-0.22,-0.39,-0.04,0.0,-0.17,-0.21,-0.08,0.0,-0.54,-0.21,0.0,-0.03,-0.18,0.0,-0.24,-0.0,0.0,-1.33,-0.26,-1536.75,-0.0,-0.0,-0.41,-0.82,-0.03,-0.23,-0.33,-0.28,-0.19,-1.14,-1.02,-0.06,-0.67,-0.37,-14.78,0.0];
 const TNOTE={
   w:"Chaque point est un épisode. Le trafic change à chaque épisode, les points sont donc dispersés. La ligne jaune est la moyenne sur 10 épisodes : l'attente baisse nettement.",
-  r:"Récompense totale d'un épisode (plus proche de 0 = mieux). Elle dépend aussi du trafic de l'épisode, d'où la dispersion. La ligne jaune est la moyenne sur 10 épisodes.",
+  r:"Récompense totale d'un épisode : la baisse de l'attente des voitures proches du carrefour (plus haut = mieux). Elle dépend aussi du trafic de l'épisode, d'où la dispersion. La ligne jaune est la moyenne sur 10 épisodes.",
   e:"ε est la part des décisions prises au hasard. Elle baisse de 100 % à 5 % pendant les 60 premiers épisodes : l'agent explore d'abord, puis utilise ce qu'il a appris."};
 const RES=[
-  ["Carrefour réel d'El Jadida (OpenStreetMap), avec piétons et heure de pointe",[["Automatique",11.2,"référence"],["Intelligent (règle)",10.6,"-5 %"],["Aléatoire",14.9,"+34 %"],["DQN",11.1,"-1 %"]]]];
+  ["Carrefour réel d'El Jadida (OpenStreetMap), avec piétons et heure de pointe",[["Automatique",11.2,"référence"],["Intelligent (règle)",10.6,"-5 %"],["Aléatoire",14.9,"+34 %"],["DQN",10.1,"-10 %"]]]];
 let tTab="w",tN=100,tTimer=0,tPrev=null;
 const eps=n=>Math.max(.05,1-(n-1)/60);
 function dqnSeries(){return tTab==="w"?TW:(tTab==="r"?TR:TW.map((_,i)=>eps(i+1)));}
@@ -591,7 +1005,7 @@ function drawTrain(){
   if(tTab==="e"){lo=0;hi=1;}else if(tTab==="w"){lo=0;hi=Math.ceil(hi);}else{hi=Math.min(0,Math.ceil(hi/10)*10);lo=Math.floor(lo/10)*10;}
   if(hi===lo)hi=lo+1;
   const px=i=>L+(Rr-L)*i/99,py=v=>B-(B-T)*(v-lo)/(hi-lo);
-  x.font="12px Bahnschrift,Segoe UI,sans-serif";x.fillStyle="#dbe6f7";x.strokeStyle="rgba(244,242,234,.18)";x.lineWidth=1;
+  x.font="12px 'Segoe UI',sans-serif";x.fillStyle=cssv("--mut");x.strokeStyle=cssv("--grid");x.lineWidth=1;
   x.textAlign="right";x.textBaseline="middle";
   for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=py(v);x.beginPath();x.moveTo(L,y);x.lineTo(Rr,y);x.stroke();x.fillText(fmt(v),L-6,y);}
   x.textAlign="center";x.textBaseline="top";
@@ -600,17 +1014,17 @@ function drawTrain(){
   x.textAlign="left";
   const n=tN;
   if(tTab!=="e"){
-    x.fillStyle="rgba(244,242,234,.55)";
+    x.fillStyle=cssv("--mut");
     for(let i=0;i<n;i++){x.beginPath();x.arc(px(i),py(S[i]),2.6,0,7);x.fill();}
   }
-  x.strokeStyle="#f5c518";x.lineWidth=2.6;x.lineJoin="round";x.beginPath();
+  x.strokeStyle=cssv("--coral");x.lineWidth=2.6;x.lineJoin="round";x.beginPath();
   for(let i=0;i<n;i++){
     let v=S[i];
     if(tTab!=="e"){let a=0,m=0;for(let k=Math.max(0,i-9);k<=i;k++){a+=S[k];m++;}v=a/m;}
     i?x.lineTo(px(i),py(v)):x.moveTo(px(i),py(v));
   }
   x.stroke();
-  if(n>0){x.fillStyle="#f5c518";x.beginPath();x.arc(px(n-1),py(tTab==="e"?S[n-1]:avg(S,n-1)),4.5,0,7);x.fill();}
+  if(n>0){x.fillStyle=cssv("--coral");x.beginPath();x.arc(px(n-1),py(tTab==="e"?S[n-1]:avg(S,n-1)),4.5,0,7);x.fill();}
   const e=eps(n);
   set("te",n);set("tep",e.toFixed(2));
   set("tph",e>.6?"Phase : exploration (surtout au hasard)":(e>.2?"Phase : apprentissage (essais et expérience)":"Phase : il applique ce qu'il a appris"));
@@ -622,11 +1036,11 @@ function dqnTab(t){
   set("tnote",TNOTE[t]);$("tc").setAttribute("aria-label","Courbe : "+({w:"attente moyenne",r:"récompense",e:"exploration"})[t]+" par épisode");
   drawTrain();
 }
-function stopPlay(){clearInterval(tTimer);tTimer=0;$("tplay").textContent="▶ Rejouer l'entraînement";}
+function stopPlay(){clearInterval(tTimer);tTimer=0;$("tplay").innerHTML=icone("lecture")+"Rejouer l'entraînement";}
 function playDqn(){
   if(tTimer){stopPlay();tN=100;drawTrain();return;}
   if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches){tN=100;drawTrain();return;}
-  tN=1;drawTrain();$("tplay").textContent="⏹ Arrêter";
+  tN=1;drawTrain();$("tplay").innerHTML=icone("arret")+"Arrêter";
   tTimer=setInterval(()=>{tN++;drawTrain();if(tN>=100)stopPlay();},70);
 }
 function buildRes(){
@@ -661,6 +1075,11 @@ window.addEventListener("resize",()=>{if($("ov").classList.contains("open"))draw
 
 setInterval(poll,600);
 setInterval(renderAxes,100);
+let th0="light";try{th0=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");}catch(e){}
+setTheme(th0);
+setInterval(record,1000);
+setInterval(()=>set("clock",new Date().toLocaleTimeString("fr-FR")),1000);
+setInterval(pollSumo,1000);
 poll();
 </script>
 </body>

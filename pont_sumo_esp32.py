@@ -11,8 +11,9 @@ Exemples :
   python pont_sumo_esp32.py --esp 192.168.1.124 --gui       # SUMO piloté par l'ESP32
   python pont_sumo_esp32.py --local smart --gui              # SUMO seul, logique "intelligente"
   python pont_sumo_esp32.py --esp 192.168.1.113 --dqn --gui  # l'agent DQN décide, l'ESP32 allume les feux
-  python pont_sumo_esp32.py --esp 192.168.1.113 --web         # jumeau numérique en direct dans le navigateur
+  python pont_sumo_esp32.py --web                            # sans carte : ESP32 virtuel + SUMO, interface dans le navigateur
   python pont_sumo_esp32.py --comparer                       # compare Automatique, Intelligent, Aléatoire, DQN
+  python pont_sumo_esp32.py --mqtt 192.168.1.20 --gui        # même chose que --esp, mais par un courtier MQTT
 """
 import argparse
 import csv
@@ -107,6 +108,74 @@ class Esp32:
             pass
 
 
+class Esp32Mqtt:
+    """Même rôle que Esp32, mais par un courtier MQTT (Mosquitto...) au lieu de requêtes HTTP.
+    L'ESP32 publie son état sur carrefour/etat ; le pont publie sur carrefour/cmd/... (voir le firmware)."""
+
+    def __init__(self, courtier, mode, url_jumeau=None):
+        try:
+            import paho.mqtt.client as mqtt
+        except ImportError:
+            sys.exit("Module manquant : paho-mqtt. Tapez :  pip install paho-mqtt")
+        hote, _, port = courtier.strip().split("://")[-1].partition(":")
+        self.url_jumeau, self.mode_voulu = url_jumeau, mode
+        self.etat, self.a_envoyer, self.axe_voulu = None, [0, 0], None
+        self._t_etat = 0.0
+        self._envoye, self._t_envoi = None, 0.0
+        self._axe_envoye, self._t_axe = None, 0.0
+        self._init_fait, self._arret = False, False
+        self.stats = None                              # statistiques SUMO publiées sur carrefour/sumo/stats
+        self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="pont-sumo-%d" % os.getpid())
+        self.client.on_connect = lambda c, u, f, rc, p=None: c.subscribe("carrefour/etat")
+        self.client.on_message = self._recu
+        self.client.will_set("carrefour/sumo/dispo", "hors ligne", retain=True)
+        try:
+            self.client.connect(hote, int(port or 1883), keepalive=10)
+        except OSError as e:
+            sys.exit("Courtier MQTT injoignable (%s) : %s" % (courtier, e))
+        self.client.loop_start()
+        self.client.publish("carrefour/sumo/dispo", "en ligne", retain=True)
+        threading.Thread(target=self._boucle, daemon=True).start()
+
+    def _recu(self, client, userdata, msg):
+        try:
+            self.etat, self._t_etat = json.loads(msg.payload.decode()), time.time()
+        except ValueError:
+            pass
+
+    def _pub(self, sujet, valeur, retenu=False):
+        self.client.publish(sujet, valeur, qos=0, retain=retenu)
+
+    def _boucle(self):
+        while not self._arret:
+            if self.etat is not None and time.time() - self._t_etat > 3:
+                self.etat = None                               # plus de nouvelles de l'ESP32 : feux au rouge
+            self._pub("carrefour/cmd/sumo", "1" + ("|" + self.url_jumeau if self.url_jumeau else ""))
+            if not self._init_fait and self.etat is not None:
+                self._pub("carrefour/cmd/sim", "0")
+                if self.mode_voulu != "garder":
+                    self._pub("carrefour/cmd/mode", self.mode_voulu)
+                self._init_fait = True
+            if self.axe_voulu is not None and (self.axe_voulu != self._axe_envoye or time.time() - self._t_axe > 2):
+                self._pub("carrefour/cmd/manuel", str(self.axe_voulu))
+                self._axe_envoye, self._t_axe = self.axe_voulu, time.time()
+            n = "%d,%d" % (int(self.a_envoyer[0]), int(self.a_envoyer[1]))
+            if n != self._envoye or time.time() - self._t_envoi > 2:
+                self._pub("carrefour/cmd/trafic", n)
+                self._envoye, self._t_envoi = n, time.time()
+            if self.stats:
+                self._pub("carrefour/sumo/stats", json.dumps(self.stats))
+            time.sleep(0.3)
+
+    def fermer(self):
+        self._arret = True
+        self._pub("carrefour/cmd/sumo", "0")
+        self._pub("carrefour/sumo/dispo", "hors ligne", retenu=True)
+        time.sleep(0.2)
+        self.client.loop_stop()
+        self.client.disconnect()
+
+
 # ----------------------------------------------------------------------------------------
 # Même logique de feux que l'ESP32, pour tester SUMO sans carte (--local, --comparer)
 # ----------------------------------------------------------------------------------------
@@ -186,6 +255,47 @@ def _couleur_poly(type_):
     return "sol"
 
 
+def utm_vers_lonlat(x, y, zone, nord=True):
+    """UTM (WGS84) -> (lon, lat) en degrés, formules classiques (précision centimétrique). Évite de dépendre de pyproj."""
+    a, f, k0 = 6378137.0, 1 / 298.257223563, 0.9996
+    e2 = f * (2 - f)
+    ep2 = e2 / (1 - e2)
+    x -= 500000.0
+    if not nord:
+        y -= 10000000.0
+    m = y / k0
+    mu = m / (a * (1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256))
+    e1 = (1 - math.sqrt(1 - e2)) / (1 + math.sqrt(1 - e2))
+    p1 = (mu + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * math.sin(2 * mu) + (21 * e1 ** 2 / 16 - 55 * e1 ** 4 / 32) * math.sin(4 * mu)
+          + (151 * e1 ** 3 / 96) * math.sin(6 * mu) + (1097 * e1 ** 4 / 512) * math.sin(8 * mu))
+    c1, t1 = ep2 * math.cos(p1) ** 2, math.tan(p1) ** 2
+    n1 = a / math.sqrt(1 - e2 * math.sin(p1) ** 2)
+    r1 = a * (1 - e2) / (1 - e2 * math.sin(p1) ** 2) ** 1.5
+    d = x / (n1 * k0)
+    lat = p1 - (n1 * math.tan(p1) / r1) * (d ** 2 / 2 - (5 + 3 * t1 + 10 * c1 - 4 * c1 ** 2 - 9 * ep2) * d ** 4 / 24
+                                          + (61 + 90 * t1 + 298 * c1 + 45 * t1 ** 2 - 252 * ep2 - 3 * c1 ** 2) * d ** 6 / 720)
+    lon = (d - (1 + 2 * t1 + c1) * d ** 3 / 6 + (5 - 2 * c1 + 28 * t1 - 3 * c1 ** 2 + 8 * ep2 + 24 * t1 ** 2) * d ** 5 / 120) / math.cos(p1)
+    return math.degrees(lon) + (zone - 1) * 6 - 180 + 3, math.degrees(lat)
+
+
+def geo_reference(net_file, cx, cy):
+    """Relie les mètres SUMO aux coordonnées GPS autour du carrefour, pour la vue satellite.
+    Retourne lon/lat du centre et la matrice (degrés par mètre) ; None si le réseau n'est pas géoréférencé."""
+    import re
+    tete = open(net_file, encoding="utf-8").read(3000)
+    loc = re.search(r'netOffset="([^"]+)".*?projParameter="([^"]+)"', tete, re.S)
+    if not loc or "+proj=utm" not in loc.group(2):
+        return None
+    ox, oy = (float(v) for v in loc.group(1).split(","))
+    zone = int(re.search(r"\+zone=(\d+)", loc.group(2)).group(1))
+    nord = "+south" not in loc.group(2)
+    ll = lambda x, y: utm_vers_lonlat(x - ox, y - oy, zone, nord)
+    lon0, lat0 = ll(cx, cy)
+    (lx1, ly1), (lx2, ly2) = ll(cx + 100, cy), ll(cx, cy + 100)
+    return {"lon": lon0, "lat": lat0,
+            "m": [(lx1 - lon0) / 100, (lx2 - lon0) / 100, (ly1 - lat0) / 100, (ly2 - lat0) / 100]}
+
+
 class Jumeau:
     def __init__(self, port, fond=None, fond_largeur=56.5):
         import sumolib
@@ -226,6 +336,20 @@ class Jumeau:
             sys.exit("Image de fond introuvable : %s" % fond)
         self.fond = fond
         tls_noeud = [n for n in net.getNodes() if n.getID() == TLS]
+        # routes où l'on affiche la circulation en direct (vert = fluide ... rouge foncé = bouché), et noms des rues
+        self.aretes = []
+        aretes, noms = [], {}
+        for e in net.getEdges(withInternal=False):
+            vv = [v for v in e.getLanes() if v.allows("passenger")]
+            if not vv or not proche(vv[0].getShape()):
+                continue
+            milieu = vv[len(vv) // 2].getShape()
+            aretes.append({"id": e.getID(), "w": round(sum(v.getWidth() for v in vv), 1),
+                           "p": [[round(q[0], 1), round(q[1], 1)] for q in milieu]})
+            self.aretes.append((e.getID(), max(v.getSpeed() for v in vv)))
+            if e.getName():
+                noms.setdefault(e.getName(), []).append([[round(q[0], 1), round(q[1], 1)] for q in milieu])
+        self.trafic, self.t_trafic = {}, -99.0
         self.geo = json.dumps({
             "reel": reseau.REEL, "nom": reseau.NOM, "centre": [cx, cy],
             "fond": {"present": bool(fond), "largeur": fond_largeur,
@@ -235,8 +359,10 @@ class Jumeau:
             "jonctions": jonctions,
             "largeur": 3.2,
             "routes": [v["p"] for v in voies], "voies": voies, "polys": polys,
-            "approches": approches}).encode()
-        self.etat = b"{}"
+            "approches": approches, "aretes": aretes,
+            "rues": [{"nom": n, "t": formes} for n, formes in noms.items()],
+            "geo": geo_reference(reseau.NET, cx, cy)}).encode()
+        self.etat = self.resume = b"{}"
         self.vus, self.sortis, self.somme_att, self.somme_traj = {}, 0, 0.0, 0.0
         jum = self
 
@@ -249,6 +375,8 @@ class Jumeau:
                     corps, type_ = jum.geo, "application/json"
                 elif self.path.split("?")[0] == "/api/etat":
                     corps, type_ = jum.etat, "application/json"
+                elif self.path.split("?")[0] == "/api/resume":            # sans les véhicules : pour le tableau de bord
+                    corps, type_ = jum.resume, "application/json"
                 elif self.path.split("?")[0] == "/fond" and jum.fond:
                     with open(jum.fond, "rb") as f:
                         corps = f.read()
@@ -263,6 +391,7 @@ class Jumeau:
                 self.send_header("Content-Type", type_)
                 self.send_header("Content-Length", str(len(corps)))
                 self.send_header("Cache-Control", "no-store")
+                self.send_header("Access-Control-Allow-Origin", "*")   # la page de l'ESP32 lit /api/etat
                 self.end_headers()
                 try:
                     self.wfile.write(corps)
@@ -286,7 +415,7 @@ class Jumeau:
             lan = None
         return "http://localhost:%d" % self.port, ("http://%s:%d" % (lan, self.port)) if lan else None
 
-    def publier(self, t, codes, mode, files, totaux, source, esp_etat, esp_ip):
+    def publier(self, t, codes, mode, files, totaux, source, esp_etat, esp_ip, dqn=None):
         veh = []
         for v in traci.vehicle.getIDList():
             x, y = traci.vehicle.getPosition(v)
@@ -299,16 +428,26 @@ class Jumeau:
             self.sortis += 1
             self.somme_att += att
             self.somme_traj += t - dep
-        n = self.sortis
-        self.etat = json.dumps({
-            "t": round(t, 1), "mode": mode, "codes": codes, "files": files, "totaux": totaux,
+        if t - self.t_trafic >= 1.0:                   # circulation : vitesse moyenne / vitesse permise, chaque seconde
+            self.t_trafic, self.trafic = t, {}
+            for e, vmax in self.aretes:
+                if traci.edge.getLastStepVehicleNumber(e):
+                    self.trafic[e] = round(min(1.0, traci.edge.getLastStepMeanSpeed(e) / max(vmax, 0.1)), 2)
+        resume = {
+            "t": round(t, 1), "mode": mode, "trafic": self.trafic, "codes": codes, "files": files, "totaux": totaux,
             "source": source, "esp": ({"ip": esp_ip, "connecte": esp_etat is not None,
                                         "mode": esp_etat["mode"] if esp_etat else None,
                                         "l": esp_etat["l"] if esp_etat else None} if esp_ip else None),
-            "veh": veh,
-            "stats": {"dans_reseau": len(veh), "sortis": n,
-                      "attente_moy": round(self.somme_att / n, 1) if n else 0.0,
-                      "trajet_moy": round(self.somme_traj / n, 1) if n else 0.0}}).encode()
+            "dqn": dqn, "stats": self.statistiques(t, len(veh))}
+        self.resume = json.dumps(resume).encode()
+        resume["veh"] = veh
+        self.etat = json.dumps(resume).encode()
+
+    def statistiques(self, t, dans_reseau):
+        n = self.sortis
+        return {"t": round(t, 1), "dans_reseau": dans_reseau, "sortis": n,
+                "attente_moy": round(self.somme_att / n, 1) if n else 0.0,
+                "trajet_moy": round(self.somme_traj / n, 1) if n else 0.0}
 
 
 # ----------------------------------------------------------------------------------------
@@ -396,8 +535,12 @@ def simuler(args, mode_local=None, esp=None, pilote=None, jumeau=None):
            "--tripinfo-output", sortie, "--duration-log.disable", "true"]
     if args.gui:
         cmd += ["--start", "true", "--quit-on-end", "true"]
-        if reseau.ADDITIONNELS:
-            cmd += ["--additional-files", ",".join(reseau.ADDITIONNELS)]
+        satellite = reseau.REEL and os.path.exists(os.path.join(DOSSIER, "reel", "satellite.jpg"))
+        if reseau.ADDITIONNELS or satellite:
+            # avec le fond satellite (python satellite_sumo.py), on n'affiche plus les bâtiments dessinés d'OSM :
+            # la photo les montre déjà
+            fichiers = list(reseau.ADDITIONNELS) or [os.path.join(DOSSIER, "reel", "vide.add.xml")]
+            cmd += ["--additional-files", ",".join(fichiers)]
         if reseau.VUE:
             cmd += ["--gui-settings-file", reseau.VUE]
     traci.start(cmd)
@@ -440,9 +583,14 @@ def simuler(args, mode_local=None, esp=None, pilote=None, jumeau=None):
             traci.simulationStep()
 
             if jumeau:
-                source = ("ESP32 réel" + (" + agent DQN" if pilote else "")) if esp else "Simulation seule (" + mode_local + ")"
+                source = ("ESP32 réel" + (" (MQTT)" if args.mqtt else "") + (" + agent DQN" if pilote else "")) \
+                    if esp else "Simulation seule (" + mode_local + ")"
+                p = pilote or (controleur.pilote if isinstance(controleur, ControleurPilote) else None)
+                dqn = p.derniere if (p and p.reseau_q and (mode in ("dqn", "local-dqn"))) else None
                 jumeau.publier(traci.simulation.getTime(), codes, mode, files, [nb_vehicules(0), nb_vehicules(1)], source,
-                               esp.etat if esp else None, args.esp if esp else None)
+                               esp.etat if esp else None, (args.esp or args.mqtt) if esp else None, dqn)
+                if isinstance(esp, Esp32Mqtt):
+                    esp.stats = jumeau.statistiques(traci.simulation.getTime(), traci.vehicle.getIDCount())
 
             if t - dernier_affichage >= 5 and not getattr(args, 'silence', False):
                 dernier_affichage = t
@@ -511,8 +659,10 @@ def comparer(args):
 def main():
     p = argparse.ArgumentParser(description="Carrefour SUMO piloté par l'ESP32",
                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
-    g = p.add_mutually_exclusive_group(required=True)
+    g = p.add_mutually_exclusive_group()
     g.add_argument("--esp", metavar="IP", help="adresse de l'ESP32, par exemple 192.168.1.113")
+    g.add_argument("--mqtt", metavar="COURTIER",
+                   help="comme --esp, mais par un courtier MQTT, par exemple 192.168.1.20 ou 192.168.1.20:1883")
     g.add_argument("--local", choices=["auto", "smart", "aleatoire", "dqn"], help="SUMO seul, sans carte")
     g.add_argument("--comparer", action="store_true", help="compare les modes (sans carte)")
     p.add_argument("--mode", default="garder", choices=["garder", "auto", "smart", "manual", "night", "stop", "dqn"],
@@ -524,8 +674,9 @@ def main():
     p.add_argument("--graines", type=int, default=1, help="avec --comparer : nombre d'essais (défaut : 1)")
     p.add_argument("--gui", action="store_true", help="ouvre la fenêtre graphique SUMO")
     p.add_argument("--web", action="store_true",
-                   help="jumeau numérique : page web en direct (voitures de SUMO + feux de l'ESP32)")
-    p.add_argument("--port", type=int, default=8000, help="port de la page --web (défaut : 8000)")
+                   help="ouvre l'interface dans le navigateur ; sans --esp ni --mqtt, un ESP32 virtuel remplace la carte")
+    p.add_argument("--port", type=int, default=8000,
+                   help="port de l'interface de l'ESP32 virtuel (défaut : 8000) ; la carte SUMO utilise le port suivant")
     p.add_argument("--fond", metavar="IMAGE", help="photo aérienne du vrai carrefour (jpg ou png) pour la page --web")
     p.add_argument("--fond-largeur", type=float, default=56.5,
                    help="largeur réelle de la photo en mètres (défaut : 56.5, photo d'El Jadida)")
@@ -536,12 +687,28 @@ def main():
     p.add_argument("--vitesse", type=float, default=None,
                    help="1 = temps réel, 2 = deux fois plus vite, 0 = le plus vite possible")
     args = p.parse_args()
+    if not (args.esp or args.mqtt or args.local or args.comparer or args.web):
+        p.error("choisir --esp, --mqtt, --web, --local ou --comparer")
+
+    # Interface unique : la page de l'ESP32. Sans carte, --web lance un ESP32 virtuel (esp32_simule.py) qui sert
+    # exactement la même page, et SUMO s'y connecte comme à une vraie carte.
+    interface = None
+    if args.web and not (args.esp or args.mqtt):
+        import esp32_simule
+        esp32_simule.demarrer(args.port, hote="0.0.0.0")
+        if args.local and args.mode == "garder":                 # --local smart --web : mode de départ
+            args.mode = {"aleatoire": "smart"}.get(args.local, args.local)
+        args.esp, args.local = "127.0.0.1:%d" % args.port, None
+        interface = "http://localhost:%d" % args.port
+        print("ESP32 virtuel : interface sur %s" % interface)
+    elif args.web and args.esp:
+        interface = "http://" + args.esp.split("://")[-1].rstrip("/")
 
     if args.duree is None:
         args.duree = 3600.0 if args.web else 900.0
     if args.vitesse is None:
-        args.vitesse = 1.0 if (args.esp or args.gui or args.web) else 0.0
-    if args.esp and args.vitesse != 1.0:
+        args.vitesse = 1.0 if (args.esp or args.mqtt or args.gui or args.web) else 0.0
+    if (args.esp or args.mqtt) and args.vitesse != 1.0:
         print("L'ESP32 fonctionne en temps réel : vitesse forcée à 1.")
         args.vitesse = 1.0
 
@@ -550,18 +717,21 @@ def main():
         return
 
     jumeau, url_jumeau = None, None
-    if args.web or args.esp:                           # avec l'ESP32, SUMO s'affiche dans l'interface de la carte
-        jumeau = Jumeau(args.port, args.fond, args.fond_largeur)
+    if args.esp or args.mqtt:                          # la carte SUMO s'affiche dans l'interface de l'ESP32
+        jumeau = Jumeau(args.port + 1 if interface and "localhost" in interface else args.port,
+                        args.fond, args.fond_largeur)
         local, lan = jumeau.adresses()
         url_jumeau = lan or local
-        print("Jumeau numérique en direct : %s" % local + ("   (autre appareil du même Wi-Fi : %s)" % lan if lan else ""))
-        if args.web:
+        print("Carte SUMO en direct (affichée dans l'interface de l'ESP32) : %s" % local)
+        if interface:
+            print("Interface : %s" % interface + ("   (autre appareil du même Wi-Fi : http://%s:%d)" % (
+                lan.split("//")[1].split(":")[0], args.port) if lan and "localhost" in interface else ""))
             try:
-                webbrowser.open(local)
+                webbrowser.open(interface)
             except Exception:
                 pass
 
-    if args.esp:
+    if args.esp or args.mqtt:
         pilote = None
         if args.dqn:
             args.mode = "dqn"
@@ -570,8 +740,12 @@ def main():
             pilote = dqn_feux.pilote_dqn(args.modele)
         elif args.mode == "dqn":
             sys.exit("Modèle DQN introuvable (%s). Entraînez-le d'abord :  python dqn_feux.py" % args.modele)
-        esp = Esp32(args.esp, args.mode, url_jumeau)
-        print("Connexion à l'ESP32 (%s)... Ctrl+C pour arrêter." % args.esp)
+        if args.mqtt:
+            esp = Esp32Mqtt(args.mqtt, args.mode, url_jumeau)
+            print("Connexion à l'ESP32 par le courtier MQTT %s... Ctrl+C pour arrêter." % args.mqtt)
+        else:
+            esp = Esp32(args.esp, args.mode, url_jumeau)
+            print("Connexion à l'ESP32 (%s)... Ctrl+C pour arrêter." % args.esp)
         try:
             s = simuler(args, esp=esp, pilote=pilote, jumeau=jumeau)
         except KeyboardInterrupt:
@@ -580,7 +754,7 @@ def main():
     else:
         s = simuler(args, mode_local=args.local, jumeau=jumeau)
     print("\nRésultat :")
-    afficher("Mode " + ("interface" if args.mode == "garder" else args.mode) if args.esp else "Mode " + args.local, s)
+    afficher("Mode " + ("interface" if args.mode == "garder" else args.mode) if (args.esp or args.mqtt) else "Mode " + args.local, s)
 
 
 if __name__ == "__main__":

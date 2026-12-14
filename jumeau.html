@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Jumeau numérique du carrefour</title>
+<title>Carte du carrefour en direct</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22 role=%22img%22 aria-label=%22Carrefour intelligent%22%3E%3Cdefs%3E%3ClinearGradient id=%22fond%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22#3b2f29%22/%3E%3Cstop offset=%221%22 stop-color=%22#15100e%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22halo%22 cx=%22.5%22 cy=%22.5%22 r=%22.5%22%3E%3Cstop offset=%220%22 stop-color=%22#27dc6e%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%221%22 stop-color=%22#27dc6e%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22url(#fond)%22/%3E%3Crect x=%22.75%22 y=%22.75%22 width=%2262.5%22 height=%2262.5%22 rx=%2215.25%22 fill=%22none%22 stroke=%22#fff6e9%22 stroke-opacity=%22.16%22 stroke-width=%221.5%22/%3E%3Cpath d=%22M0 45 L64 31 M14 64 L38 0%22 stroke=%22#fff6e9%22 stroke-opacity=%22.07%22 stroke-width=%229%22/%3E%3Crect x=%2215%22 y=%2211%22 width=%2219%22 height=%2243%22 rx=%229.5%22 fill=%22#0d0a09%22 stroke=%22#fff6e9%22 stroke-opacity=%22.28%22 stroke-width=%221.2%22/%3E%3Ccircle cx=%2224.5%22 cy=%2221%22 r=%225%22 fill=%22#ff4b3e%22 opacity=%22.42%22/%3E%3Ccircle cx=%2224.5%22 cy=%2232.5%22 r=%225%22 fill=%22#ffa726%22 opacity=%22.42%22/%3E%3Ccircle cx=%2224.5%22 cy=%2244%22 r=%2210%22 fill=%22url(#halo)%22/%3E%3Ccircle cx=%2224.5%22 cy=%2244%22 r=%225%22 fill=%22#27dc6e%22/%3E%3Ccircle cx=%2223%22 cy=%2242.5%22 r=%221.4%22 fill=%22#fff%22 opacity=%22.7%22/%3E%3Cg fill=%22none%22 stroke=%22#75dac0%22 stroke-width=%223.2%22 stroke-linecap=%22round%22%3E%3Cpath d=%22M40 22.5a6 6 0 0 1 6 6%22/%3E%3Cpath d=%22M40 14.5a14 14 0 0 1 14 14%22/%3E%3C/g%3E%3Ccircle cx=%2240.5%22 cy=%2228%22 r=%222.6%22 fill=%22#75dac0%22/%3E%3C/svg%3E">
 <style>
 :root{
   --asph:#26282c; --road:#34373d; --sign:#0b4ea2; --sign-d:#083b7c; --paper:#f4f2ea; --mark:#f5c518;
@@ -73,90 +74,68 @@ h1{font-size:clamp(24px,4vw,34px);line-height:1.1;margin:0;font-weight:700}
 .views button.act{background:var(--paper);color:#1c1e22;border-color:var(--paper)}
 @media(max-width:520px){.chip{font-size:12px;padding:5px 10px}.lg{display:none}.legend{font-size:12px;gap:6px 14px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-body.embed .top,body.embed .rule,body.embed .banner,body.embed .colR,body.embed .views,body.embed .legend,body.embed .sync{display:none!important}
+.trf{display:inline-flex;align-items:center;gap:7px;margin-left:6px;color:var(--paper);font-size:14px;cursor:pointer}
+.trf input{accent-color:var(--mark);width:16px;height:16px}
+/* Carte seule : elle s'affiche dans la page de l'ESP32 (interface unique du projet) */
+html,body{height:100%}
+.chip.off{left:50%;top:12px;transform:translateX(-50%);background:rgba(120,30,30,.9);display:none}
+.chip.off.show{display:block}
+.over{position:absolute;left:10px;bottom:10px;display:grid;gap:6px;max-width:calc(100% - 200px)}
+.over .views{margin:0;gap:5px}
+.over .views span{display:none}
+.over .views button{padding:4px 10px;font-size:12px;background:rgba(10,14,19,.8);border-color:rgba(255,255,255,.25)}
+.over .views button.act{background:#f5c518;color:#14181d;border-color:#f5c518}
+.over .trf{font-size:12px;margin:0;padding:3px 8px;border-radius:999px;background:rgba(10,14,19,.8)}
+.over .legend{margin:0;gap:4px 10px;font-size:11.5px;color:#e8edf4;background:rgba(10,14,19,.75);padding:4px 9px;border-radius:8px;width:max-content}
+.over .legend i{width:12px;height:5px}
+.zoom button{width:32px;height:32px;font-size:16px}
 body.embed .wrap{max-width:none;padding:0}
 body.embed .grid{display:block}
 body.embed .colL{position:static}
 body.embed .scene{border-radius:0;box-shadow:none}
+body.embed .scene canvas{aspect-ratio:auto;height:100vh}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header class="top">
-    <div>
-      <h1>Jumeau numérique du carrefour</h1>
-      <p class="sub">Les voitures viennent de SUMO. Les feux sont ceux de l'ESP32.</p>
-    </div>
-    <div class="pills">
-      <div class="pill live" id="live" role="status"><span class="dot"></span><span id="liveTxt">Connexion…</span></div>
-      <div class="pill" id="esp"><span class="dot"></span><span id="espTxt">ESP32</span></div>
-    </div>
-  </header>
-  <div class="rule"></div>
-  <div class="banner" id="banner" role="alert">La simulation ne répond plus. Elle est peut-être terminée : relancez la commande pour recommencer.</div>
-
   <div class="grid">
     <section class="colL">
       <div class="scene" id="scene">
         <canvas id="cv" width="800" height="600" role="img" aria-label="Carrefour en direct : voitures de la simulation et feux"></canvas>
         <div class="chip tl" id="tchip"><span class="lg">Simulation SUMO · </span>t = <b id="t">0</b> s</div>
         <div class="chip tr" id="mchip">Mode …</div>
+        <div class="chip off" id="banner" role="alert">Simulation à l'arrêt</div>
+        <div class="over">
+      <div class="views" id="views" role="group" aria-label="Type de vue">
+            <span>Vue :</span>
+            <button data-v="sat" id="vsat" aria-pressed="false" hidden>Satellite</button>
+            <button data-v="reel" id="vreel" aria-pressed="false" hidden>Carte réelle (OSM)</button>
+            <button data-v="aerial" id="vaerial" class="act" aria-pressed="true">Aérienne</button>
+            <button data-v="plan" aria-pressed="false">Plan</button>
+            <button data-v="photo" id="vphoto" aria-pressed="false" hidden>Ma photo</button>
+            <label class="trf" id="trfLbl" hidden><input type="checkbox" id="trf" checked> Circulation en temps réel</label>
+          </div>
+          <div class="legend" id="legTrafic" aria-hidden="true" hidden>
+            <span>Circulation :</span>
+            <span><i style="background:#16c172"></i>fluide</span>
+            <span><i style="background:#ffb81f"></i>ralentie</span>
+            <span><i style="background:#f23c32"></i>lente</span>
+            <span><i style="background:#8b1a1a"></i>bouchée</span>
+          </div>
+          <b id="scale" hidden>20 m</b>
+        </div>
         <div class="zoom">
           <button id="zin" aria-label="Zoom avant" title="Zoom avant">+</button>
           <button id="zout" aria-label="Zoom arrière" title="Zoom arrière">−</button>
           <button id="zall" class="w" title="Vue d'ensemble">Tout voir</button>
         </div>
       </div>
-      <div class="views" id="views" role="group" aria-label="Type de vue">
-        <span>Vue :</span>
-        <button data-v="reel" id="vreel" aria-pressed="false" hidden>Carte réelle (OSM)</button>
-        <button data-v="aerial" id="vaerial" class="act" aria-pressed="true">Aérienne</button>
-        <button data-v="plan" aria-pressed="false">Plan</button>
-        <button data-v="photo" id="vphoto" aria-pressed="false" hidden>Ma photo</button>
-      </div>
-      <div class="legend" aria-hidden="true">
-        <span><i style="background:#e8ecf3"></i>voiture qui roule</span>
-        <span><i style="background:#ff3b3b"></i>feux rouges allumés : elle freine ou attend</span>
-        <span>Échelle : <b id="scale">20 m</b></span>
-      </div>
     </section>
 
-    <section class="colR">
-      <div class="sign">
-        <h2>Qui commande les feux ?</h2>
-        <div class="big" id="src">–</div>
-        <div class="mut" id="modeTxt"></div>
-      </div>
-
-      <div class="sign">
-        <h2 id="headsTitle">Feux de l'ESP32</h2>
-        <div class="mut" id="headsSub"></div>
-        <div class="heads" id="heads"></div>
-      </div>
-
-      <div class="sign">
-        <h2>Voitures en attente</h2>
-        <div class="mut">SUMO compte les voitures arrêtées et envoie ce nombre à l'ESP32.</div>
-        <div class="q"><div class="qh"><span>Axe 1 (feux A et C)</span><b id="f0">0</b></div><div class="track"><i id="b0"></i></div></div>
-        <div class="q"><div class="qh"><span>Axe 2 (feux B et D)</span><b id="f1">0</b></div><div class="track"><i id="b1"></i></div></div>
-      </div>
-
-      <div class="sign">
-        <h2>Indicateurs en direct</h2>
-        <div class="kpis">
-          <div class="kpi"><b id="k0">0</b><span>voitures dans le réseau</span></div>
-          <div class="kpi"><b id="k1">0</b><span>voitures sorties</span></div>
-          <div class="kpi"><b id="k2">–</b><span>attente moyenne</span></div>
-          <div class="kpi"><b id="k3">–</b><span>trajet moyen</span></div>
-        </div>
-      </div>
-    </section>
-  </div>
-  <p class="sync">Chaque seconde, les feux de l'ESP32 sont copiés dans SUMO, et les files d'attente de SUMO sont envoyées à l'ESP32.</p>
 </div>
 
 <script>
-if(/[?&]embed/.test(location.search))document.body.classList.add("embed");
+document.body.classList.add("embed");                   // toujours en mode « carte seule »
 const $=id=>document.getElementById(id);
 const set=(id,t)=>{const e=$(id);t=String(t);if(e.textContent!==t)e.textContent=t;};
 const COL=["#ff4b3e","#ffa726","#27dc6e","#6b7280"];
@@ -166,7 +145,7 @@ const CARC=["#eceff3","#c5cbd2","#2b2e34","#a82424","#244f94","#f4f4f4","#6c7279
 const cv=$("cv"),ctx=cv.getContext("2d");
 let geo=null,E=null,prev=new Map(),cur=new Map(),tPrev=0,tCur=0,tLast=0,lastSimT=-1,lastChange=performance.now(),ok=false;
 let look="aerial",fondImg=null,fondW=200,aerial=null;
-let H=/[?&]embed/.test(location.search)?34:60;                        // demi-largeur visible, en mètres
+let H=45;                        // demi-largeur visible, en mètres
 let CX=200,CY=200;
 const hash=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return Math.abs(h);};
 
@@ -192,30 +171,6 @@ function render(d){
   set("t",Math.round(d.t));
   set("mchip","Mode "+modeLabel(d));
   const sc=$("scene");sc.classList.toggle("night",d.mode==="night");sc.classList.toggle("stop",d.mode==="stop");
-  set("src",d.source);
-  set("modeTxt",d.esp?(d.esp.connecte?"Mode de l'ESP32 : "+(MODES[d.esp.mode]||d.esp.mode)+(/DQN/.test(d.source)?". L'agent DQN choisit l'axe au vert, l'ESP32 gère l'orange et le tout rouge.":"."):"ESP32 injoignable : les feux de SUMO restent au rouge."):"Pas d'ESP32 : les feux sont calculés par le programme Python.");
-  const e=$("esp");e.classList.toggle("on",!!(d.esp&&d.esp.connecte));
-  set("espTxt",d.esp?(d.esp.connecte?"ESP32 connecté ("+d.esp.ip+")":"ESP32 injoignable ("+d.esp.ip+")"):"Sans ESP32");
-  // feux
-  const real=d.esp&&d.esp.connecte&&d.esp.l?d.esp.l:d.codes;
-  set("headsTitle",d.esp&&d.esp.connecte?"Feux réels de l'ESP32":"Feux simulés");
-  set("headsSub",d.esp&&d.esp.connecte?"État lu sur la carte, à l'instant.":"Aucune carte reliée.");
-  const names=[["A",0],["B",1],["C",0],["D",1]];
-  if($("heads").children.length!==4){
-    $("heads").innerHTML=names.map(([n])=>`<div class="head"><div class="lamps"><i style="color:${COL[0]};background:${COL[0]}"></i><i style="color:${COL[1]};background:${COL[1]}"></i><i style="color:${COL[2]};background:${COL[2]}"></i></div><b>${n}</b><span></span></div>`).join("");
-  }
-  names.forEach(([n,ax],i)=>{
-    const c=real[ax],h=$("heads").children[i],l=h.querySelectorAll("i");
-    for(let k=0;k<3;k++)l[k].classList.toggle("on",(k===0&&c===0)||(k===1&&c===1)||(k===2&&c===2));
-    set_(h.querySelector("span"),c===3?"Éteint":NOM[c]);
-  });
-  // files
-  for(let a=0;a<2;a++){set("f"+a,d.files[a]+" voiture"+(d.files[a]>1?"s":""));$("b"+a).style.width=Math.min(100,d.files[a]/20*100)+"%";}
-  // indicateurs
-  const s=d.stats;
-  set("k0",s.dans_reseau);set("k1",s.sortis);
-  set("k2",s.sortis?s.attente_moy.toFixed(1).replace(".",",")+" s":"–");
-  set("k3",s.sortis?s.trajet_moy.toFixed(0)+" s":"–");
 }
 function set_(e,t){if(e.textContent!==t)e.textContent=t;}
 
@@ -355,8 +310,103 @@ function drawPhoto(V){
   ctx.save();ctx.translate(V.X(CX),V.Y(CY));ctx.rotate(-rot);
   ctx.drawImage(fondImg,-fondW*V.s/2,-fh*V.s/2,fondW*V.s,fh*V.s);ctx.restore();
 }
+/* ---------- Vue satellite : images aériennes réelles (Esri World Imagery), comme Google Maps ---------- */
+const TUILES="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/";
+const tuiles=new Map();
+let INV=null,ZMAX=18;
+async function zoomMax(){             // zoom le plus fin où Esri a vraiment des images ici (sinon « Map data not yet available »)
+  const g=geo.geo;
+  for(const z of [19,18,17]){
+    try{
+      const x=Math.floor(tX(g.lon,z)),y=Math.floor(tY(g.lat,z));
+      const j=await (await fetch(`${TUILES.replace("/tile/","/tilemap/")}${z}/${y}/${x}/1/1`)).json();
+      if(j.data&&j.data[0]){ZMAX=z;return;}
+    }catch(e){return;}
+  }
+}
+function ll2xy(lon,lat){                                   // GPS -> mètres SUMO (repère local exact autour du carrefour)
+  const g=geo.geo;
+  if(!INV){const m=g.m,d=m[0]*m[3]-m[1]*m[2];INV=[m[3]/d,-m[1]/d,-m[2]/d,m[0]/d];}
+  const a=lon-g.lon,b=lat-g.lat;return [CX+INV[0]*a+INV[1]*b,CY+INV[2]*a+INV[3]*b];
+}
+function xy2ll(x,y){const g=geo.geo,dx=x-CX,dy=y-CY;return [g.lon+g.m[0]*dx+g.m[1]*dy,g.lat+g.m[2]*dx+g.m[3]*dy];}
+const tX=(lon,z)=>(lon+180)/360*2**z;
+const tY=(lat,z)=>{const r=lat*Math.PI/180;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z;};
+const tLon=(x,z)=>x/2**z*360-180;
+const tLat=(y,z)=>{const n=Math.PI-2*Math.PI*y/2**z;return 180/Math.PI*Math.atan(Math.sinh(n));};
+function tuile(z,x,y){
+  const k=z+"/"+y+"/"+x;let t=tuiles.get(k);
+  if(!t){t=new Image();t.onerror=()=>{t.bad=true;};t.src=TUILES+k;tuiles.set(k,t);}
+  return t;
+}
+const pret=t=>t.complete&&!t.bad&&t.naturalWidth>0;
+function drawSat(V){
+  drawReel(V);                                             // sans Internet, la carte OSM reste dessous
+  const g=geo.geo;if(!g)return;
+  const mpp=1/V.s,lat0=g.lat*Math.PI/180;
+  const z=Math.max(14,Math.min(ZMAX,Math.round(Math.log2(156543.03*Math.cos(lat0)/mpp))));
+  // repère écran <- (lon, -lat) : affine, donc une seule transformation pour toutes les tuiles
+  const [x0,y0]=ll2xy(g.lon,g.lat),[x1,y1]=ll2xy(g.lon+1e-3,g.lat),[x2,y2]=ll2xy(g.lon,g.lat-1e-3);
+  const a=(V.X(x1)-V.X(x0))/1e-3,b=(V.Y(y1)-V.Y(y0))/1e-3,c=(V.X(x2)-V.X(x0))/1e-3,d=(V.Y(y2)-V.Y(y0))/1e-3;
+  const e=V.X(x0),f=V.Y(y0);       // origine = centre du carrefour : petits nombres, pas d'erreur d'arrondi
+  const coins=[[0,0],[V.w,0],[0,V.h],[V.w,V.h]].map(([px,py])=>xy2ll(CX+(px-V.w/2)/V.s,CY-(py-V.h/2)/V.s));
+  const lons=coins.map(q=>q[0]),lats=coins.map(q=>q[1]);
+  const xa=Math.floor(tX(Math.min(...lons),z)),xb=Math.floor(tX(Math.max(...lons),z));
+  const ya=Math.floor(tY(Math.max(...lats),z)),yb=Math.floor(tY(Math.min(...lats),z));
+  ctx.save();ctx.setTransform(a,b,c,d,e,f);ctx.imageSmoothingQuality="high";
+  for(let x=xa;x<=xb;x++)for(let y=ya;y<=yb;y++){
+    const lo0=tLon(x,z)-g.lon,lo1=tLon(x+1,z)-g.lon,la0=tLat(y,z)-g.lat,la1=tLat(y+1,z)-g.lat,pad=(lo1-lo0)*.002;
+    let t=tuile(z,x,y);
+    if(pret(t)){ctx.drawImage(t,lo0-pad,-la0-pad,lo1-lo0+2*pad,la0-la1+2*pad);continue;}
+    const p=tuile(z-1,x>>1,y>>1);                         // pas encore chargée : la tuile parente, agrandie
+    if(pret(p)){const sx=(x&1)*128,sy=(y&1)*128;ctx.drawImage(p,sx,sy,128,128,lo0-pad,-la0-pad,lo1-lo0+2*pad,la0-la1+2*pad);}
+  }
+  ctx.restore();
+  ctx.fillStyle="rgba(0,0,0,.18)";ctx.fillRect(0,0,V.w,V.h);       // assombrit un peu : voitures et feux ressortent
+}
+const TRC=r=>r>=.7?"#16c172":(r>=.45?"#ffb81f":(r>=.2?"#f23c32":"#8b1a1a"));
+function drawTrafic(V){
+  if(!geo.aretes||!$("trf").checked)return;
+  const lw=Math.max(3,Math.min(9,V.s*1.1));
+  ctx.lineCap="round";ctx.lineJoin="round";
+  for(const r of geo.aretes){poly(V,r.p,false);ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=lw+2;ctx.stroke();}
+  for(const r of geo.aretes){
+    const v=E&&E.trafic&&E.trafic[r.id]!==undefined?E.trafic[r.id]:1;
+    poly(V,r.p,false);ctx.strokeStyle=TRC(v);ctx.lineWidth=lw;ctx.stroke();
+  }
+}
+function drawRues(V){
+  if(!geo.rues)return;
+  const fs=Math.max(12,Math.min(17,V.s*1.6));
+  ctx.font="600 "+fs+"px 'Segoe UI',Roboto,Arial,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+  for(const r of geo.rues){
+    // segment le plus proche du centre de l'écran, pour que le nom reste visible
+    let best=null,bd=1e18;
+    for(const p of r.t)for(let i=0;i+1<p.length;i++){
+      const mx=(p[i][0]+p[i+1][0])/2,my=(p[i][1]+p[i+1][1])/2,dd=(mx-CX)**2+(my-CY)**2;
+      const len=Math.hypot(p[i+1][0]-p[i][0],p[i+1][1]-p[i][1]);
+      if(len>8&&dd<bd&&dd>25*25){bd=dd;best=[p[i],p[i+1]];}
+    }
+    if(!best)continue;
+    const px=V.X((best[0][0]+best[1][0])/2),py=V.Y((best[0][1]+best[1][1])/2);
+    if(px<0||py<0||px>V.w||py>V.h)continue;
+    let an=Math.atan2(V.Y(best[1][1])-V.Y(best[0][1]),V.X(best[1][0])-V.X(best[0][0]));
+    if(an>Math.PI/2)an-=Math.PI;else if(an<-Math.PI/2)an+=Math.PI;    // texte jamais à l'envers
+    ctx.save();ctx.translate(px,py);ctx.rotate(an);
+    ctx.lineWidth=3.5;ctx.strokeStyle="rgba(0,0,0,.75)";ctx.strokeText(r.nom,0,-fs*.9);
+    ctx.fillStyle="#fff";ctx.fillText(r.nom,0,-fs*.9);ctx.restore();
+  }
+}
+function drawCredit(V){
+  if(look!=="sat")return;
+  const t="Imagerie © Esri, Maxar, Earthstar Geographics · Réseau © OpenStreetMap",fs=Math.max(10,V.w/90);
+  ctx.font=fs+"px 'Segoe UI',Arial,sans-serif";const w=ctx.measureText(t).width;
+  ctx.fillStyle="rgba(255,255,255,.75)";ctx.fillRect(V.w-w-12,V.h-fs-8,w+12,fs+8);
+  ctx.fillStyle="#333";ctx.textAlign="right";ctx.textBaseline="middle";ctx.fillText(t,V.w-6,V.h-fs/2-4);
+}
 function setLook(v){
   look=v;
+  $("legTrafic").hidden=!(v==="sat"||v==="reel")||!geo||!geo.aretes;
   document.querySelectorAll("#views button").forEach(b=>{const a=b.dataset.v===v;b.classList.toggle("act",a);b.setAttribute("aria-pressed",a);});
 }
 
@@ -367,7 +417,7 @@ function fit(){
 }
 window.addEventListener("resize",fit);fit();
 function view(){
-  const w=cv.width,h=cv.height,s=w/(2*H);
+  const w=cv.width,h=cv.height,s=Math.min(w,h)/(2*H);       // H = demi-largeur visible sur le plus petit côté
   return {w,h,s,X:x=>w/2+(x-CX)*s,Y:y=>h/2-(y-CY)*s};
 }
 function poly(V,pts,close){
@@ -470,16 +520,18 @@ function frame(now){
     const V=view();
     ctx.setTransform(1,0,0,1,0,0);
     if(look==="photo")drawPhoto(V);
+    else if(look==="sat")drawSat(V);
     else if(look==="reel")drawReel(V);
     else if(look==="aerial"&&!geo.reel){if(!aerial)buildAerial();drawAerial(V);}
     else{drawGround(V);drawRoads(V);}
     if(E&&E.mode==="night"){/* feux clignotants : les codes viennent déjà de l'ESP32 */}
-    drawCars(V,now);drawLights(V);drawScale(V);
+    if(look==="sat"||look==="reel")drawTrafic(V);
+    drawCars(V,now);drawLights(V);
+    if(look==="sat"||look==="reel")drawRues(V);
+    drawScale(V);drawCredit(V);
   }
   // état « en direct » : la simulation avance-t-elle encore ?
   const vivant=ok&&performance.now()-lastChange<3000;
-  $("live").classList.toggle("on",vivant);
-  set("liveTxt",vivant?"EN DIRECT":(ok?"Simulation à l'arrêt":"Pas de connexion"));
   $("banner").classList.toggle("show",!vivant&&E!==null);
   requestAnimationFrame(frame);
 }
@@ -491,7 +543,9 @@ document.querySelectorAll("#views button").forEach(b=>b.onclick=()=>setLook(b.da
 (async()=>{try{await loadGeo();
   if(geo.centre){CX=geo.centre[0];CY=geo.centre[1];}
   if(geo.fond&&geo.fond.present){fondW=geo.fond.largeur;fondImg=new Image();fondImg.src="/fond";$("vphoto").hidden=false;setLook("photo");}
-  if(geo.reel){$("vreel").hidden=false;$("vaerial").hidden=true;setLook("reel");if(!/[?&]embed/.test(location.search))H=60;}
+  if(geo.reel){$("vreel").hidden=false;$("vaerial").hidden=true;setLook("reel");}
+  if(geo.aretes)$("trfLbl").hidden=false;
+  if(geo.geo){$("vsat").hidden=false;setLook("sat");zoomMax();}           // vue par défaut : satellite, comme Google Maps
 }catch(e){}setInterval(poll,100);poll();requestAnimationFrame(frame);})();
 </script>
 </body>
