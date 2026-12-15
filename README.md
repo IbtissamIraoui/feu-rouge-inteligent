@@ -23,6 +23,32 @@ Page web de l'ESP32  ⇄  ESP32 (LED réelles)  ⇄  pont Python  ⇄  SUMO (voi
 Axe 1 = Av. Ben Badis (feux **A** et **C**, toujours de la même couleur).
 Axe 2 = Rue Brahim Roudani et rue en face (feux **B** et **D**).
 
+## Captures d'écran
+
+**Interface** : en-tête, état des deux axes, simulation SUMO sur images satellite réelles (circulation colorée comme
+Google Maps), et modes dans la barre de droite.
+
+![Interface du carrefour intelligent](docs/captures/interface.jpg)
+
+**Indicateurs en direct**, files d'attente des deux axes, dernière décision de l'agent DQN et journal des feux.
+
+![Indicateurs, files d'attente et agent DQN](docs/captures/indicateurs.jpg)
+
+<table>
+<tr>
+<td width="62%"><b>Thème sombre</b><br><img src="docs/captures/theme_sombre.jpg" alt="Thème sombre"></td>
+<td width="38%"><b>Sur téléphone</b> (modes en bas de l'écran)<br><img src="docs/captures/telephone.jpg" alt="Interface sur téléphone"></td>
+</tr>
+<tr>
+<td><b>Entraînement du DQN</b> : courbe d'apprentissage et résultats<br><img src="docs/captures/entrainement_dqn.jpg" alt="Entraînement du DQN"></td>
+<td><b>Fenêtre SUMO</b> avec le fond satellite<br><img src="docs/captures/sumo_gui_satellite.png" alt="sumo-gui avec fond satellite"></td>
+</tr>
+</table>
+
+**Vidéo de démonstration** (1 min 38) : [`demo/demo_carrefour_intelligent.mp4`](demo/demo_carrefour_intelligent.mp4)
+
+Images satellite © Esri, Maxar, Earthstar Geographics · Réseau routier © contributeurs OpenStreetMap.
+
 ## Installation
 
 ```
@@ -240,6 +266,8 @@ sur 3 essais : `--graines 10` donne une comparaison plus solide.
 | `resultats_comparaison.csv` | détail de la dernière comparaison |
 | `satellite_sumo.py` | fond satellite de la fenêtre SUMO (images Esri, téléchargées une fois) |
 | `logo/` | logo du projet (`logo.svg` icône, `logo-horizontal.svg` avec le nom) |
+| `docs/captures/` | captures d'écran du README |
+| `demo/` | vidéo de démonstration |
 | `wokwi/` | maquette simulée sur Wokwi (schéma, secrets Wokwi, script de préparation) |
 
 ## Licences et sources
