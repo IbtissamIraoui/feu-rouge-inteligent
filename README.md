@@ -77,6 +77,13 @@ résistance de 220 Ω (100 Ω si les LED vertes sont trop faibles) vers GND.
 
 Pour tester sans matériel, la même maquette existe en simulation sur **Wokwi** : voir [`wokwi/README.md`](wokwi/README.md).
 
+<table>
+<tr>
+<td align="center"><img src="docs/captures/wokwi_axe1_vert.png" alt="Wokwi : axe 1 au vert" width="380"><br><b>Axe 1 au vert</b> : feux A et C verts, B et D rouges</td>
+<td align="center"><img src="docs/captures/wokwi_axe2_vert.png" alt="Wokwi : axe 2 au vert" width="380"><br><b>Axe 2 au vert</b> : feux B et D verts, A et C rouges</td>
+</tr>
+</table>
+
 ## Firmware ESP32
 
 1. Copier `carrefour_esp32/secrets.example.h` en `carrefour_esp32/secrets.h` et y mettre le Wi-Fi.

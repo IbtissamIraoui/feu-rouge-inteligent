@@ -3,6 +3,12 @@
 Simulation en ligne de la maquette : ESP32 DevKit, 4 feux (A, B, C, D) de 3 LED, une résistance de 220 Ω par feu,
 sur les **mêmes broches** que `carrefour_esp32.ino`. Le programme qui tourne est le vrai firmware.
 
+| Axe 1 au vert (A et C) | Axe 2 au vert (B et D) |
+|---|---|
+| ![Wokwi : axe 1 au vert](../docs/captures/wokwi_axe1_vert.png) | ![Wokwi : axe 2 au vert](../docs/captures/wokwi_axe2_vert.png) |
+
+Les deux feux d'un même axe changent toujours ensemble ; entre les deux axes, il y a l'orange puis 1 s de tout rouge.
+
 | Feu | Vert | Orange | Rouge | Place |
 |---|---|---|---|---|
 | A | D19 | D18 | D4 | haut gauche |

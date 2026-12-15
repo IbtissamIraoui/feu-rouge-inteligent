@@ -13,8 +13,8 @@
     {
       "type": "wokwi-led",
       "id": "A_r",
-      "top": -230,
-      "left": -260,
+      "top": -150,
+      "left": -150,
       "attrs": {
         "color": "red",
         "label": "A"
@@ -23,8 +23,8 @@
     {
       "type": "wokwi-led",
       "id": "A_o",
-      "top": -175,
-      "left": -260,
+      "top": -100,
+      "left": -150,
       "attrs": {
         "color": "orange",
         "label": ""
@@ -33,8 +33,8 @@
     {
       "type": "wokwi-led",
       "id": "A_v",
-      "top": -120,
-      "left": -260,
+      "top": -50,
+      "left": -150,
       "attrs": {
         "color": "limegreen",
         "label": ""
@@ -43,8 +43,8 @@
     {
       "type": "wokwi-resistor",
       "id": "rA",
-      "top": -55,
-      "left": -280,
+      "top": 10,
+      "left": -170,
       "rotate": 0,
       "attrs": {
         "value": "220"
@@ -53,8 +53,8 @@
     {
       "type": "wokwi-led",
       "id": "B_r",
-      "top": -230,
-      "left": 330,
+      "top": -150,
+      "left": 250,
       "attrs": {
         "color": "red",
         "label": "B"
@@ -63,8 +63,8 @@
     {
       "type": "wokwi-led",
       "id": "B_o",
-      "top": -175,
-      "left": 330,
+      "top": -100,
+      "left": 250,
       "attrs": {
         "color": "orange",
         "label": ""
@@ -73,8 +73,8 @@
     {
       "type": "wokwi-led",
       "id": "B_v",
-      "top": -120,
-      "left": 330,
+      "top": -50,
+      "left": 250,
       "attrs": {
         "color": "limegreen",
         "label": ""
@@ -83,8 +83,8 @@
     {
       "type": "wokwi-resistor",
       "id": "rB",
-      "top": -55,
-      "left": 310,
+      "top": 10,
+      "left": 230,
       "rotate": 0,
       "attrs": {
         "value": "220"
@@ -93,8 +93,8 @@
     {
       "type": "wokwi-led",
       "id": "C_r",
-      "top": 250,
-      "left": 330,
+      "top": 190,
+      "left": 250,
       "attrs": {
         "color": "red",
         "label": "C"
@@ -103,8 +103,8 @@
     {
       "type": "wokwi-led",
       "id": "C_o",
-      "top": 305,
-      "left": 330,
+      "top": 240,
+      "left": 250,
       "attrs": {
         "color": "orange",
         "label": ""
@@ -113,8 +113,8 @@
     {
       "type": "wokwi-led",
       "id": "C_v",
-      "top": 360,
-      "left": 330,
+      "top": 290,
+      "left": 250,
       "attrs": {
         "color": "limegreen",
         "label": ""
@@ -123,8 +123,8 @@
     {
       "type": "wokwi-resistor",
       "id": "rC",
-      "top": 425,
-      "left": 310,
+      "top": 350,
+      "left": 230,
       "rotate": 0,
       "attrs": {
         "value": "220"
@@ -133,8 +133,8 @@
     {
       "type": "wokwi-led",
       "id": "D_r",
-      "top": 250,
-      "left": -260,
+      "top": 190,
+      "left": -150,
       "attrs": {
         "color": "red",
         "label": "D"
@@ -143,8 +143,8 @@
     {
       "type": "wokwi-led",
       "id": "D_o",
-      "top": 305,
-      "left": -260,
+      "top": 240,
+      "left": -150,
       "attrs": {
         "color": "orange",
         "label": ""
@@ -153,8 +153,8 @@
     {
       "type": "wokwi-led",
       "id": "D_v",
-      "top": 360,
-      "left": -260,
+      "top": 290,
+      "left": -150,
       "attrs": {
         "color": "limegreen",
         "label": ""
@@ -163,8 +163,8 @@
     {
       "type": "wokwi-resistor",
       "id": "rD",
-      "top": 425,
-      "left": -280,
+      "top": 350,
+      "left": -170,
       "rotate": 0,
       "attrs": {
         "value": "220"
