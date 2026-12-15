@@ -141,7 +141,7 @@
   </g>
   <text class="t" x="916" y="692">n8n</text>
   <text class="s" x="916" y="712" fill="#6b3aa8">automatisation, notifications</text>
-  <text class="s" x="870" y="746">• Alerte Telegram / e-mail si bouchon (attente &gt; 60 s)</text>
+  <text class="s" x="870" y="746">• Alerte WhatsApp / e-mail si bouchon (attente &gt; 60 s)</text>
   <text class="s" x="870" y="768">• Alerte si l'ESP32 passe « hors ligne »</text>
   <text class="s" x="870" y="790">• Rapport quotidien → Google Sheets</text>
 
