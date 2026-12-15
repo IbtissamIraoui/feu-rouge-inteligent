@@ -23,6 +23,14 @@ Page web de l'ESP32  ⇄  ESP32 (LED réelles)  ⇄  pont Python  ⇄  SUMO (voi
 Axe 1 = Av. Ben Badis (feux **A** et **C**, toujours de la même couleur).
 Axe 2 = Rue Brahim Roudani et rue en face (feux **B** et **D**).
 
+## Architecture
+
+![Architecture du projet : maquette ESP32, réseau Wi-Fi et MQTT, PC avec le pont, SUMO et l'agent DQN, extensions Node-RED et n8n](docs/architecture.svg)
+
+Traits pleins : ce qui est réalisé. Pointillés violets : **Node-RED** et **n8n**, extensions prévues qui
+s'abonneraient au courtier MQTT (`carrefour/#`) pour la supervision, l'historique et les alertes.
+Elles ne font pas partie du code actuel.
+
 ## Captures d'écran
 
 **Interface** : en-tête, état des deux axes, simulation SUMO sur images satellite réelles (circulation colorée comme
@@ -273,6 +281,7 @@ sur 3 essais : `--graines 10` donne une comparaison plus solide.
 | `resultats_comparaison.csv` | détail de la dernière comparaison |
 | `satellite_sumo.py` | fond satellite de la fenêtre SUMO (images Esri, téléchargées une fois) |
 | `logo/` | logo du projet (`logo.svg` icône, `logo-horizontal.svg` avec le nom) |
+| `docs/architecture.svg` | schéma d'architecture |
 | `docs/captures/` | captures d'écran du README |
 | `demo/` | vidéo de démonstration |
 | `wokwi/` | maquette simulée sur Wokwi (schéma, secrets Wokwi, script de préparation) |

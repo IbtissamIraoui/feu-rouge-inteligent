@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 860" font-family="Segoe UI, Inter, Arial, sans-serif" role="img" aria-label="Architecture du projet Carrefour intelligent">
+  <defs>
+    <marker id="fl" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#4a3c33"/>
+    </marker>
+    <marker id="flv" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8a4fd0"/>
+    </marker>
+    <filter id="om" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#3b2f29" flood-opacity=".14"/>
+    </filter>
+    <style>
+      .grp{fill:#f3e9df;stroke:#d9c6b5;stroke-width:1.5}
+      .grpt{font-size:15px;font-weight:800;letter-spacing:.08em;fill:#7a6253}
+      .box{fill:#fffaf5;stroke:#cdb8a6;stroke-width:1.4;filter:url(#om)}
+      .t{font-size:18px;font-weight:800;fill:#221c19}
+      .s{font-size:13.5px;fill:#4a3c33}
+      .m{font-size:12.5px;fill:#7a6253;font-family:Consolas, monospace}
+      .lien{fill:none;stroke:#4a3c33;stroke-width:2.2}
+      .lab{font-size:12.5px;font-weight:700;fill:#4a3c33}
+      .labf{paint-order:stroke;stroke:#fbf7f2;stroke-width:5px;stroke-linejoin:round}
+      .ext{fill:#f6f0fb;stroke:#8a4fd0;stroke-width:1.6;stroke-dasharray:7 5}
+      .extl{fill:none;stroke:#8a4fd0;stroke-width:2.2;stroke-dasharray:7 5}
+      .labv{font-size:12.5px;font-weight:700;fill:#6b3aa8}
+    </style>
+  </defs>
+
+  <rect width="1300" height="860" fill="#fbf7f2"/>
+  <text x="40" y="40" font-size="26" font-weight="850" letter-spacing="2" fill="#221c19">ARCHITECTURE · CARREFOUR INTELLIGENT</text>
+  <text x="40" y="62" class="s">ESP32 · SUMO · DQN · MQTT — Av. Ben Badis × Rue Brahim Roudani, El Jadida</text>
+
+  <!-- ===== Zones ===== -->
+  <rect class="grp" x="30" y="110" width="320" height="440" rx="22"/>
+  <text class="grpt" x="52" y="140">MAQUETTE (MATÉRIEL)</text>
+  <rect class="grp" x="380" y="110" width="520" height="440" rx="22"/>
+  <text class="grpt" x="402" y="140">RÉSEAU WI-FI</text>
+  <rect class="grp" x="930" y="110" width="340" height="440" rx="22"/>
+  <text class="grpt" x="952" y="140">PC (PYTHON)</text>
+
+  <!-- ===== Maquette ===== -->
+  <rect class="box" x="52" y="160" width="276" height="120" rx="16"/>
+  <text class="t" x="72" y="192">4 feux tricolores</text>
+  <text class="s" x="72" y="214">A · B · C · D — 12 LED</text>
+  <text class="s" x="72" y="234">Axe 1 = A + C · Axe 2 = B + D</text>
+  <g transform="translate(286,176)">
+    <rect width="26" height="70" rx="13" fill="#1c1714"/>
+    <circle cx="13" cy="14" r="7" fill="#ff4b3e" opacity=".45"/><circle cx="13" cy="35" r="7" fill="#ffa726" opacity=".45"/><circle cx="13" cy="56" r="7" fill="#27dc6e"/>
+  </g>
+  <rect class="box" x="52" y="330" width="276" height="196" rx="16"/>
+  <text class="t" x="72" y="362">ESP32</text>
+  <text class="m" x="132" y="362">carrefour_esp32.ino</text>
+  <text class="s" x="72" y="390">• Logique des feux : 6 modes</text>
+  <text class="s" x="72" y="412">• Sécurité : orange + 1 s tout rouge</text>
+  <text class="s" x="72" y="434">• Page web = interface unique</text>
+  <text class="s" x="72" y="456">• API HTTP /api/status, /api/mode…</text>
+  <text class="s" x="72" y="478">• Client MQTT (tâche séparée)</text>
+  <text class="s" x="72" y="508" fill="#7a6253">Sans carte : ESP32 virtuel ou Wokwi</text>
+  <path class="lien" d="M230 330 V284" marker-end="url(#fl)"/>
+  <text class="lab labf" x="238" y="312">GPIO</text>
+
+  <!-- ===== Réseau ===== -->
+  <rect class="box" x="410" y="160" width="460" height="128" rx="16"/>
+  <text class="t" x="430" y="192">Navigateur · ordinateur · téléphone</text>
+  <text class="s" x="430" y="216">Tableau de bord : modes, indicateurs, journal, export CSV</text>
+  <text class="s" x="430" y="238">Carte SUMO en direct : images satellite, circulation</text>
+  <text class="s" x="430" y="260">colorée, voitures et feux, agent DQN (valeurs Q)</text>
+
+  <rect class="box" x="440" y="372" width="400" height="150" rx="16"/>
+  <text class="t" x="460" y="404">Courtier MQTT</text>
+  <text class="m" x="600" y="404">Mosquitto · port 1883</text>
+  <text class="m" x="460" y="432">carrefour/etat        (ESP32 →)</text>
+  <text class="m" x="460" y="454">carrefour/dispo       (ESP32 →)</text>
+  <text class="m" x="460" y="476">carrefour/cmd/#       (→ ESP32)</text>
+  <text class="m" x="460" y="498">carrefour/sumo/stats  (pont →)</text>
+
+  <!-- ===== PC ===== -->
+  <rect class="box" x="952" y="160" width="296" height="118" rx="16"/>
+  <text class="t" x="972" y="192">Pont SUMO ⇄ ESP32</text>
+  <text class="m" x="972" y="214">pont_sumo_esp32.py</text>
+  <text class="s" x="972" y="238">Serveur de la carte (jumeau.html)</text>
+  <text class="s" x="972" y="260">Comparaison des modes</text>
+
+  <rect class="box" x="952" y="318" width="296" height="96" rx="16"/>
+  <text class="t" x="972" y="350">SUMO + TraCI</text>
+  <text class="s" x="972" y="374">Carrefour réel (OpenStreetMap)</text>
+  <text class="s" x="972" y="396">Voitures, piétons, heure de pointe</text>
+
+  <rect class="box" x="952" y="438" width="296" height="92" rx="16"/>
+  <text class="t" x="972" y="470">Agent DQN</text>
+  <text class="m" x="1080" y="470">dqn_feux.py · numpy</text>
+  <text class="s" x="972" y="494">9 mesures près du feu → axe au vert</text>
+  <text class="s" x="972" y="516">Double DQN · vert max 60 s</text>
+
+  <!-- ===== Liens réalisés ===== -->
+  <!-- ESP32 <-> pont : par le haut -->
+  <path class="lien" d="M150 330 V300 H40 V88 H1100 V156" marker-start="url(#fl)" marker-end="url(#fl)"/>
+  <text class="lab labf" x="300" y="82">HTTP toutes les 0,3 s : voitures en attente (SUMO → ESP32) · couleur des feux (ESP32 → SUMO)</text>
+  <!-- navigateur <-> ESP32 -->
+  <path class="lien" d="M410 250 H366 V420 H332" marker-start="url(#fl)" marker-end="url(#fl)"/>
+  <text class="lab labf" x="358" y="335" text-anchor="middle" transform="rotate(-90 358 335)">HTTP : page + /api</text>
+  <!-- carte du pont -> navigateur -->
+  <path class="lien" d="M952 196 H874" marker-end="url(#fl)"/>
+  <text class="lab labf" x="886" y="186">carte</text>
+  <!-- ESP32 <-> MQTT -->
+  <path class="lien" d="M328 480 H436" marker-start="url(#fl)" marker-end="url(#fl)"/>
+  <text class="lab labf" x="376" y="472">MQTT</text>
+  <!-- pont <-> MQTT -->
+  <path class="lien" d="M844 440 H908 V250 H948" marker-start="url(#fl)" marker-end="url(#fl)"/>
+  <text class="lab labf" x="850" y="432">MQTT</text>
+  <!-- pont <-> SUMO -->
+  <path class="lien" d="M1100 278 V314" marker-start="url(#fl)" marker-end="url(#fl)"/>
+  <text class="lab labf" x="1108" y="301">TraCI</text>
+  <!-- SUMO <-> DQN -->
+  <path class="lien" d="M1100 414 V434" marker-start="url(#fl)" marker-end="url(#fl)"/>
+  <text class="lab labf" x="1110" y="430">mesures</text>
+  <!-- DQN -> pont (axe choisi) -->
+  <path class="lien" d="M1248 484 H1262 V220 H1252" marker-end="url(#fl)"/>
+  <text class="lab labf" x="1271" y="352" text-anchor="middle" transform="rotate(90 1271 352)">axe choisi</text>
+
+  <!-- ===== Extensions : n8n et Node-RED ===== -->
+  <rect x="380" y="590" width="890" height="240" rx="22" fill="none" stroke="#8a4fd0" stroke-width="1.4" stroke-dasharray="4 6" opacity=".7"/>
+  <text class="grpt" x="402" y="620" fill="#6b3aa8">AUTOMATISATION ET SUPERVISION (EXTENSIONS)</text>
+
+  <rect class="ext" x="410" y="650" width="400" height="160" rx="16"/>
+  <g transform="translate(430,670)">
+    <rect width="34" height="34" rx="9" fill="#8f0000"/>
+    <circle cx="10" cy="17" r="4.5" fill="#fff"/><circle cx="24" cy="10" r="4.5" fill="#fff"/><circle cx="24" cy="24" r="4.5" fill="#fff"/>
+    <path d="M10 17 L24 10 M10 17 L24 24" stroke="#fff" stroke-width="2"/>
+  </g>
+  <text class="t" x="476" y="692">Node-RED</text>
+  <text class="s" x="476" y="712" fill="#6b3aa8">supervision, flux MQTT</text>
+  <text class="s" x="430" y="746">• Tableau de bord temps réel (files, attente)</text>
+  <text class="s" x="430" y="768">• Historique : InfluxDB + Grafana</text>
+  <text class="s" x="430" y="790">• Règles : mode Nuit à 23 h, Stop sur alarme</text>
+
+  <rect class="ext" x="850" y="650" width="400" height="160" rx="16"/>
+  <g transform="translate(870,670)">
+    <rect width="34" height="34" rx="9" fill="#ea4b71"/>
+    <circle cx="9" cy="17" r="4" fill="#fff"/><circle cx="17" cy="17" r="4" fill="#fff"/><circle cx="26" cy="11" r="4" fill="#fff"/><circle cx="26" cy="23" r="4" fill="#fff"/>
+    <path d="M9 17 H17 L26 11 M17 17 L26 23" stroke="#fff" stroke-width="2" fill="none"/>
+  </g>
+  <text class="t" x="916" y="692">n8n</text>
+  <text class="s" x="916" y="712" fill="#6b3aa8">automatisation, notifications</text>
+  <text class="s" x="870" y="746">• Alerte Telegram / e-mail si bouchon (attente &gt; 60 s)</text>
+  <text class="s" x="870" y="768">• Alerte si l'ESP32 passe « hors ligne »</text>
+  <text class="s" x="870" y="790">• Rapport quotidien → Google Sheets</text>
+
+  <!-- MQTT -> extensions -->
+  <path class="extl" d="M560 522 V646" marker-end="url(#flv)"/>
+  <text class="labv labf" x="568" y="570">abonnement carrefour/#</text>
+  <path class="extl" d="M760 522 V578 H1050 V646" marker-end="url(#flv)"/>
+  <text class="labv labf" x="820" y="570">carrefour/etat · sumo/stats · dispo</text>
+
+  <!-- ===== Légende ===== -->
+  <g transform="translate(40,610)">
+    <text class="grpt" x="0" y="18">LÉGENDE</text>
+    <path class="lien" d="M0 48 H60" marker-end="url(#fl)"/><text class="s" x="72" y="53">réalisé dans le projet</text>
+    <path class="extl" d="M0 82 H60" marker-end="url(#flv)"/><text class="s" x="72" y="87">extension prévue</text>
+    <text class="s" x="0" y="140" fill="#7a6253">Sources : OpenStreetMap (réseau),</text>
+    <text class="s" x="0" y="160" fill="#7a6253">Esri World Imagery (satellite)</text>
+  </g>
+</svg>
