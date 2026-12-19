@@ -25,6 +25,13 @@ Axe 2 = Rue Brahim Roudani et rue en face (feux **B** et **D**).
 
 ## Architecture
 
+![Architecture animée : les blocs apparaissent un par un (maquette, ESP32, navigateur, pont Python, SUMO, agent DQN, courtier MQTT, Node-RED, n8n, WhatsApp) et des pointillés défilent dans le sens des données](docs/architecture_animee.gif)
+
+Les pointillés défilent dans le sens des données ; deux voies côte à côte = échange dans les deux sens.
+Couleurs : rouge, maquette et ESP32 · violet, pont Python et SUMO · orange, agent DQN · vert, MQTT et supervision.
+
+**Schéma détaillé :**
+
 ![Architecture du projet : maquette ESP32, réseau Wi-Fi et MQTT, PC avec le pont, SUMO et l'agent DQN, extensions Node-RED et n8n](docs/architecture.svg)
 
 Traits pleins : le cœur du projet. Pointillés violets : **Node-RED** et **n8n**, abonnés au courtier MQTT
@@ -329,6 +336,7 @@ sur 3 essais : `--graines 10` donne une comparaison plus solide.
 | `satellite_sumo.py` | fond satellite de la fenêtre SUMO (images Esri, téléchargées une fois) |
 | `logo/` | logo du projet (`logo.svg` icône, `logo-horizontal.svg` avec le nom) |
 | `docs/architecture.svg` | schéma d'architecture |
+| `docs/architecture_animee.gif` | architecture animée (20 s, en boucle), tirée de la vidéo de démonstration |
 | `docs/captures/` | captures d'écran du README |
 | `demo/` | vidéo de démonstration |
 | `wokwi/` | maquette simulée sur Wokwi (schéma, secrets Wokwi, script de préparation) |
