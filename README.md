@@ -59,7 +59,9 @@ Google Maps), et modes dans la barre de droite.
 </tr>
 </table>
 
-**Vidéo de démonstration** (5 min) : [`demo/demo_carrefour_intelligent.mp4`](demo/demo_carrefour_intelligent.mp4)
+**Vidéo de démonstration** (5 min, voix off et sous-titres en français) : [`demo/demo_carrefour_intelligent.mp4`](demo/demo_carrefour_intelligent.mp4)
+
+Réalisé par Ibtissam Iraoui, Rajae Elkamili, Houda Riad et Safaa Ouard.
 
 | Moment | Partie |
 |---|---|
