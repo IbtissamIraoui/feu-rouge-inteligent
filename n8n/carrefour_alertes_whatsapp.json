@@ -1,0 +1,85 @@
+{
+ "name": "Carrefour intelligent - Alertes WhatsApp",
+ "nodes": [
+  {
+   "id": "c1a1e0a0-0000-4000-8000-000000000001",
+   "name": "Webhook Node-RED (carrefour)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ],
+   "webhookId": "c1a1e0a0-0000-4000-8000-0000000000aa",
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "carrefour-alerte",
+    "responseMode": "onReceived",
+    "options": {}
+   }
+  },
+  {
+   "id": "c1a1e0a0-0000-4000-8000-000000000002",
+   "name": "Préparer le message",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "jsCode": "// Données envoyées par Node-RED (nœud « Alerte → n8n ») : evenement, niveau, sujet, detail, axe, vehicules\nconst d = $input.first().json.body || $input.first().json;\nconst icones = { critique: 'URGENT', alerte: 'ALERTE', info: 'INFO' };\nconst heure = new Date().toLocaleString('fr-FR', { timeZone: 'Africa/Casablanca' });\nconst nettoyer = (s, n) => String(s || '').replace(/[\\r\\n\\t]+/g, ' ').replace(/ {4,}/g, ' ').trim().slice(0, n);\nreturn [{ json: {\n  evenement: d.evenement || 'inconnu',\n  niveau: d.niveau || 'info',\n  // {{1}} et {{2}} du modèle WhatsApp « alerte_iot »\n  titre: nettoyer('[' + (icones[d.niveau] || 'INFO') + '] Carrefour Ben Badis x Roudani (El Jadida) - ' + (d.sujet || 'alerte'), 200),\n  detail: nettoyer((d.detail || '') + ' | ' + heure, 900),\n} }];"
+   }
+  },
+  {
+   "id": "c1a1e0a0-0000-4000-8000-000000000003",
+   "name": "WhatsApp (Meta, modèle alerte_iot)",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "https://graph.facebook.com/v26.0/VOTRE_PHONE_NUMBER_ID/messages",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: 'VOTRE_NUMERO_SANS_PLUS', type: 'template', template: { name: 'alerte_iot', language: { code: 'fr' }, components: [{ type: 'body', parameters: [ { type: 'text', text: $json.titre }, { type: 'text', text: $json.detail } ] }] } }) }}",
+    "options": {}
+   }
+  }
+ ],
+ "connections": {
+  "Webhook Node-RED (carrefour)": {
+   "main": [
+    [
+     {
+      "node": "Préparer le message",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Préparer le message": {
+   "main": [
+    [
+     {
+      "node": "WhatsApp (Meta, modèle alerte_iot)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "timezone": "Africa/Casablanca"
+ },
+ "pinData": {},
+ "active": false
+}

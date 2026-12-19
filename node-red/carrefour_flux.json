@@ -1,0 +1,848 @@
+[
+ {
+  "id": "crf_tab",
+  "type": "tab",
+  "label": "Carrefour intelligent",
+  "disabled": false,
+  "info": "Supervision du carrefour Av. Ben Badis × Rue Brahim Roudani (ESP32 + SUMO) par MQTT."
+ },
+ {
+  "id": "crf_commentaire",
+  "type": "comment",
+  "name": "Carrefour intelligent (ESP32 + SUMO) : supervision, historique, alertes",
+  "info": "Abonné au courtier Mosquitto (carrefour/#).\n- Tableau de bord : http://localhost:1880/ui , onglet « Carrefour El Jadida »\n- Historique : carrefour_historique.csv (dossier depuis lequel Node-RED est lancé)\n- Alertes (bouchon, ESP32 hors ligne) envoyées à n8n : http://127.0.0.1:5678/webhook/carrefour-alerte",
+  "x": 330,
+  "y": 40,
+  "wires": [],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_in_etat",
+  "type": "mqtt in",
+  "name": "carrefour/etat",
+  "topic": "carrefour/etat",
+  "qos": "1",
+  "datatype": "json",
+  "broker": "crf_broker",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 130,
+  "y": 140,
+  "wires": [
+   [
+    "crf_fn_etat",
+    "crf_fn_bouchon",
+    "crf_fn_csv"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_fn_etat",
+  "type": "function",
+  "name": "Décoder l'état",
+  "outputs": 6,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "func": "const e = msg.payload || {};\nconst NOMS = {auto: \"Automatique\", smart: \"Intelligent\", manual: \"Manuel\", night: \"Nuit\", stop: \"Stop\", dqn: \"DQN (SUMO)\"};\nconst l = e.l || [3, 3], c = e.c || [0, 0];\nconst s = e.sys || {};\nconst sante = s.up === undefined ? \"—\" :\n  \"Wi-Fi \" + s.rssi + \" dBm\" + (s.heap > 0 ? \" · mémoire libre \" + Math.round(s.heap / 1024) + \" Ko\" : \"\") +\n  \" · allumée depuis \" + Math.round(s.up / 60) + \" min\";\nreturn [\n  {payload: NOMS[e.mode] || e.mode},\n  {payload: {l: l, mode: e.mode}},\n  {payload: c[0]},\n  {payload: c[1]},\n  [{topic: \"Axe 1 (Ben Badis)\", payload: c[0]}, {topic: \"Axe 2 (Roudani)\", payload: c[1]}],\n  {payload: sante}\n];",
+  "x": 360,
+  "y": 140,
+  "wires": [
+   [
+    "crf_txt_mode"
+   ],
+   [
+    "crf_tpl_feux"
+   ],
+   [
+    "crf_gauge_1"
+   ],
+   [
+    "crf_gauge_2"
+   ],
+   [
+    "crf_chart"
+   ],
+   [
+    "crf_txt_sante"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_txt_mode",
+  "type": "ui_text",
+  "group": "crf_g_feux",
+  "order": 1,
+  "width": 6,
+  "height": 1,
+  "name": "",
+  "label": "Mode",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "className": "",
+  "style": false,
+  "font": "",
+  "fontSize": "",
+  "color": "#000000",
+  "x": 620,
+  "y": 80,
+  "wires": [],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_tpl_feux",
+  "type": "ui_template",
+  "group": "crf_g_feux",
+  "name": "Feux des deux axes",
+  "order": 2,
+  "width": 6,
+  "height": 5,
+  "format": "<div style=\"display:flex;gap:28px;justify-content:center;padding-top:6px\">\n  <div ng-repeat=\"a in [0,1]\" style=\"text-align:center\">\n    <div style=\"background:#15171a;border-radius:12px;padding:9px;display:inline-flex;flex-direction:column;gap:7px\">\n      <span ng-repeat=\"k in [0,1,2]\" style=\"width:30px;height:30px;border-radius:50%;display:block\"\n            ng-style=\"{'background': (msg.payload.l[a] === k) ? ['#ff3b30','#ff9f0a','#34c759'][k] : '#3a3d42'}\"></span>\n    </div>\n    <div style=\"margin-top:6px;font-size:13px\">{{ a === 0 ? 'Axe 1 · Ben Badis' : 'Axe 2 · Roudani' }}</div>\n  </div>\n</div>",
+  "storeOutMessages": true,
+  "fwdInMessages": false,
+  "resendOnRefresh": true,
+  "templateScope": "local",
+  "className": "",
+  "x": 640,
+  "y": 120,
+  "wires": [
+   []
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_gauge_1",
+  "type": "ui_gauge",
+  "name": "",
+  "group": "crf_g_files",
+  "order": 1,
+  "width": 3,
+  "height": 3,
+  "gtype": "gage",
+  "title": "Axe 1 en attente",
+  "label": "véhicules",
+  "format": "{{value}}",
+  "min": 0,
+  "max": "30",
+  "colors": [
+   "#34c759",
+   "#ff9f0a",
+   "#ff3b30"
+  ],
+  "seg1": "8",
+  "seg2": "15",
+  "diff": false,
+  "className": "",
+  "x": 630,
+  "y": 160,
+  "wires": [],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_gauge_2",
+  "type": "ui_gauge",
+  "name": "",
+  "group": "crf_g_files",
+  "order": 2,
+  "width": 3,
+  "height": 3,
+  "gtype": "gage",
+  "title": "Axe 2 en attente",
+  "label": "véhicules",
+  "format": "{{value}}",
+  "min": 0,
+  "max": "30",
+  "colors": [
+   "#34c759",
+   "#ff9f0a",
+   "#ff3b30"
+  ],
+  "seg1": "8",
+  "seg2": "15",
+  "diff": false,
+  "className": "",
+  "x": 630,
+  "y": 200,
+  "wires": [],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_chart",
+  "type": "ui_chart",
+  "name": "",
+  "group": "crf_g_files",
+  "order": 3,
+  "width": 6,
+  "height": 4,
+  "label": "Files d'attente (10 dernières minutes)",
+  "chartType": "line",
+  "legend": "true",
+  "xformat": "HH:mm:ss",
+  "interpolate": "step",
+  "nodata": "En attente de données…",
+  "dot": false,
+  "ymin": "0",
+  "ymax": "",
+  "removeOlder": "10",
+  "removeOlderPoints": "",
+  "removeOlderUnit": "60",
+  "cutout": 0,
+  "useOneColor": false,
+  "useUTC": false,
+  "colors": [
+   "#1f77b4",
+   "#ff7f0e",
+   "#2ca02c",
+   "#d62728",
+   "#9467bd",
+   "#8c564b",
+   "#e377c2",
+   "#7f7f7f",
+   "#bcbd22"
+  ],
+  "outputs": 1,
+  "useDifferentColor": false,
+  "className": "",
+  "x": 620,
+  "y": 240,
+  "wires": [
+   []
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_txt_sante",
+  "type": "ui_text",
+  "group": "crf_g_sante",
+  "order": 1,
+  "width": 6,
+  "height": 1,
+  "name": "",
+  "label": "Carte ESP32",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "className": "",
+  "style": false,
+  "font": "",
+  "fontSize": "",
+  "color": "#000000",
+  "x": 630,
+  "y": 280,
+  "wires": [],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_fn_csv",
+  "type": "function",
+  "name": "Ligne d'historique",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "func": "// Une ligne quand un feu ou le mode change, sinon une toutes les 10 s.\nconst e = msg.payload || {};\nconst cle = JSON.stringify([e.mode, e.l]);\nconst t = Date.now();\nif (cle === context.get(\"cle\") && t - (context.get(\"t\") || 0) < 10000) return null;\ncontext.set(\"cle\", cle);\ncontext.set(\"t\", t);\nconst l = e.l || [\"\", \"\"], c = e.c || [\"\", \"\"];\nmsg.payload = [new Date().toISOString(), e.mode, l[0], l[1], c[0], c[1], e.sumo].join(\",\");\nreturn msg;",
+  "x": 370,
+  "y": 340,
+  "wires": [
+   [
+    "crf_file_csv"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_file_csv",
+  "type": "file",
+  "name": "carrefour_historique.csv",
+  "filename": "carrefour_historique.csv",
+  "filenameType": "str",
+  "appendNewline": true,
+  "createDir": true,
+  "overwriteFile": "false",
+  "encoding": "utf8",
+  "x": 640,
+  "y": 340,
+  "wires": [
+   []
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_fn_bouchon",
+  "type": "function",
+  "name": "Détecter un bouchon",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "func": "// Bouchon : au moins SEUIL véhicules arrêtés sur un axe pendant DUREE ; une alerte par axe toutes les 10 min au plus.\nconst SEUIL = 10, DUREE = 60000, REPOS = 10 * 60000;\nconst e = msg.payload || {};\nconst c = e.c || [0, 0];\nconst noms = [\"Axe 1 (Av. Ben Badis)\", \"Axe 2 (Rue Brahim Roudani)\"];\nconst t = Date.now();\nconst alertes = [];\nfor (let a = 0; a < 2; a++) {\n  const kd = \"debut_\" + a, ka = \"alerte_\" + a;\n  if (c[a] >= SEUIL) {\n    if (!context.get(kd)) context.set(kd, t);\n    const depuis = t - context.get(kd);\n    if (depuis >= DUREE && t - (context.get(ka) || 0) >= REPOS) {\n      context.set(ka, t);\n      alertes.push({payload: {\n        evenement: \"bouchon\", niveau: \"alerte\", axe: a + 1, vehicules: c[a], mode: e.mode,\n        sujet: \"Bouchon sur \" + noms[a],\n        detail: c[a] + \" véhicules arrêtés depuis \" + Math.round(depuis / 1000) + \" s (mode \" + e.mode + \")\"\n      }});\n    }\n  } else {\n    context.set(kd, 0);\n  }\n}\nreturn [alertes];",
+  "x": 370,
+  "y": 420,
+  "wires": [
+   [
+    "crf_http_n8n",
+    "crf_fn_toast"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_in_dispo",
+  "type": "mqtt in",
+  "name": "carrefour/dispo",
+  "topic": "carrefour/dispo",
+  "qos": "1",
+  "datatype": "utf8",
+  "broker": "crf_broker",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 130,
+  "y": 480,
+  "wires": [
+   [
+    "crf_fn_dispo"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_fn_dispo",
+  "type": "function",
+  "name": "Carte en ligne ?",
+  "outputs": 2,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "func": "// Alerte seulement sur un changement (pas au démarrage de Node-RED, quand le message retenu arrive).\nconst v = String(msg.payload).trim();\nconst avant = flow.get(\"carte_dispo\");\nflow.set(\"carte_dispo\", v);\nconst affichage = {payload: v === \"en ligne\" ? \"en ligne\" : \"HORS LIGNE\"};\nlet alerte = null;\nif (avant !== undefined && v === \"hors ligne\" && avant !== \"hors ligne\") {\n  alerte = {payload: {evenement: \"esp32_hors_ligne\", niveau: \"critique\", sujet: \"ESP32 hors ligne\",\n    detail: \"la carte ne répond plus au courtier MQTT ; vérifier son alimentation et le Wi-Fi\"}};\n} else if (avant === \"hors ligne\" && v === \"en ligne\") {\n  alerte = {payload: {evenement: \"esp32_en_ligne\", niveau: \"info\", sujet: \"ESP32 de nouveau en ligne\",\n    detail: \"la carte est reconnectée au courtier MQTT\"}};\n}\nreturn [affichage, alerte];",
+  "x": 360,
+  "y": 480,
+  "wires": [
+   [
+    "crf_txt_dispo"
+   ],
+   [
+    "crf_http_n8n",
+    "crf_fn_toast"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_txt_dispo",
+  "type": "ui_text",
+  "group": "crf_g_sante",
+  "order": 2,
+  "width": 6,
+  "height": 1,
+  "name": "",
+  "label": "MQTT",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "className": "",
+  "style": false,
+  "font": "",
+  "fontSize": "",
+  "color": "#000000",
+  "x": 620,
+  "y": 460,
+  "wires": [],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_inject_test",
+  "type": "inject",
+  "name": "Tester l'alerte WhatsApp",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "{\"evenement\":\"test\",\"niveau\":\"info\",\"sujet\":\"Test depuis Node-RED\",\"detail\":\"si ce message arrive, la chaîne Node-RED → n8n → WhatsApp marche\"}",
+  "payloadType": "json",
+  "x": 160,
+  "y": 560,
+  "wires": [
+   [
+    "crf_http_n8n",
+    "crf_fn_toast"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_http_n8n",
+  "type": "http request",
+  "name": "Alerte → n8n",
+  "method": "POST",
+  "ret": "txt",
+  "paytoqs": "ignore",
+  "url": "http://127.0.0.1:5678/webhook/carrefour-alerte",
+  "tls": "",
+  "persist": false,
+  "proxy": "",
+  "insecureHTTPParser": false,
+  "authType": "",
+  "senderr": false,
+  "headers": [],
+  "x": 650,
+  "y": 520,
+  "wires": [
+   [
+    "crf_debug_n8n"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_debug_n8n",
+  "type": "debug",
+  "name": "Réponse de n8n",
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": true,
+  "complete": "payload",
+  "targetType": "msg",
+  "statusVal": "payload",
+  "statusType": "auto",
+  "x": 860,
+  "y": 520,
+  "wires": [],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_fn_toast",
+  "type": "function",
+  "name": "Notification à l'écran",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "func": "msg.topic = msg.payload.sujet;\nmsg.payload = msg.payload.detail;\nreturn msg;",
+  "x": 660,
+  "y": 580,
+  "wires": [
+   [
+    "crf_toast"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_toast",
+  "type": "ui_toast",
+  "position": "top right",
+  "displayTime": "8",
+  "highlight": "#ff3b30",
+  "sendall": true,
+  "outputs": 0,
+  "ok": "OK",
+  "cancel": "",
+  "raw": false,
+  "className": "",
+  "topic": "",
+  "name": "",
+  "x": 880,
+  "y": 580,
+  "wires": [],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_in_sumo_dispo",
+  "type": "mqtt in",
+  "name": "carrefour/sumo/dispo",
+  "topic": "carrefour/sumo/dispo",
+  "qos": "1",
+  "datatype": "utf8",
+  "broker": "crf_broker",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 150,
+  "y": 660,
+  "wires": [
+   [
+    "crf_txt_sumo"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_txt_sumo",
+  "type": "ui_text",
+  "group": "crf_g_sante",
+  "order": 3,
+  "width": 6,
+  "height": 1,
+  "name": "",
+  "label": "SUMO",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "className": "",
+  "style": false,
+  "font": "",
+  "fontSize": "",
+  "color": "#000000",
+  "x": 620,
+  "y": 660,
+  "wires": [],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_in_sumo_stats",
+  "type": "mqtt in",
+  "name": "carrefour/sumo/stats",
+  "topic": "carrefour/sumo/stats",
+  "qos": "0",
+  "datatype": "json",
+  "broker": "crf_broker",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 150,
+  "y": 720,
+  "wires": [
+   [
+    "crf_fn_stats"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_fn_stats",
+  "type": "function",
+  "name": "Statistiques SUMO",
+  "outputs": 2,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "func": "const s = msg.payload || {};\nreturn [\n  {payload: (s.attente_moy || 0).toFixed(1) + \" s\"},\n  {payload: (s.sortis || 0) + \" sortis · \" + (s.dans_reseau || 0) + \" dans le carrefour\"}\n];",
+  "x": 380,
+  "y": 720,
+  "wires": [
+   [
+    "crf_txt_attente"
+   ],
+   [
+    "crf_txt_vehicules"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_txt_attente",
+  "type": "ui_text",
+  "group": "crf_g_files",
+  "order": 4,
+  "width": 6,
+  "height": 1,
+  "name": "",
+  "label": "Attente moyenne (SUMO)",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "className": "",
+  "style": false,
+  "font": "",
+  "fontSize": "",
+  "color": "#000000",
+  "x": 640,
+  "y": 700,
+  "wires": [],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_txt_vehicules",
+  "type": "ui_text",
+  "group": "crf_g_files",
+  "order": 5,
+  "width": 6,
+  "height": 1,
+  "name": "",
+  "label": "Véhicules",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "className": "",
+  "style": false,
+  "font": "",
+  "fontSize": "",
+  "color": "#000000",
+  "x": 620,
+  "y": 740,
+  "wires": [],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_btn_auto",
+  "type": "ui_button",
+  "name": "",
+  "group": "crf_g_cmd",
+  "order": 1,
+  "width": 2,
+  "height": 1,
+  "passthru": false,
+  "label": "Automatique",
+  "tooltip": "",
+  "color": "",
+  "bgcolor": "",
+  "className": "",
+  "icon": "",
+  "payload": "auto",
+  "payloadType": "str",
+  "topic": "carrefour/cmd/mode",
+  "topicType": "str",
+  "x": 140,
+  "y": 820,
+  "wires": [
+   [
+    "crf_out_mode"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_btn_smart",
+  "type": "ui_button",
+  "name": "",
+  "group": "crf_g_cmd",
+  "order": 2,
+  "width": 2,
+  "height": 1,
+  "passthru": false,
+  "label": "Intelligent",
+  "tooltip": "",
+  "color": "",
+  "bgcolor": "",
+  "className": "",
+  "icon": "",
+  "payload": "smart",
+  "payloadType": "str",
+  "topic": "carrefour/cmd/mode",
+  "topicType": "str",
+  "x": 140,
+  "y": 860,
+  "wires": [
+   [
+    "crf_out_mode"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_btn_dqn",
+  "type": "ui_button",
+  "name": "",
+  "group": "crf_g_cmd",
+  "order": 3,
+  "width": 2,
+  "height": 1,
+  "passthru": false,
+  "label": "DQN",
+  "tooltip": "",
+  "color": "",
+  "bgcolor": "",
+  "className": "",
+  "icon": "",
+  "payload": "dqn",
+  "payloadType": "str",
+  "topic": "carrefour/cmd/mode",
+  "topicType": "str",
+  "x": 140,
+  "y": 900,
+  "wires": [
+   [
+    "crf_out_mode"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_btn_manual",
+  "type": "ui_button",
+  "name": "",
+  "group": "crf_g_cmd",
+  "order": 4,
+  "width": 2,
+  "height": 1,
+  "passthru": false,
+  "label": "Manuel",
+  "tooltip": "",
+  "color": "",
+  "bgcolor": "",
+  "className": "",
+  "icon": "",
+  "payload": "manual",
+  "payloadType": "str",
+  "topic": "carrefour/cmd/mode",
+  "topicType": "str",
+  "x": 140,
+  "y": 940,
+  "wires": [
+   [
+    "crf_out_mode"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_btn_night",
+  "type": "ui_button",
+  "name": "",
+  "group": "crf_g_cmd",
+  "order": 5,
+  "width": 2,
+  "height": 1,
+  "passthru": false,
+  "label": "Nuit",
+  "tooltip": "",
+  "color": "",
+  "bgcolor": "",
+  "className": "",
+  "icon": "",
+  "payload": "night",
+  "payloadType": "str",
+  "topic": "carrefour/cmd/mode",
+  "topicType": "str",
+  "x": 140,
+  "y": 980,
+  "wires": [
+   [
+    "crf_out_mode"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_btn_stop",
+  "type": "ui_button",
+  "name": "",
+  "group": "crf_g_cmd",
+  "order": 6,
+  "width": 2,
+  "height": 1,
+  "passthru": false,
+  "label": "Stop",
+  "tooltip": "",
+  "color": "",
+  "bgcolor": "",
+  "className": "",
+  "icon": "",
+  "payload": "stop",
+  "payloadType": "str",
+  "topic": "carrefour/cmd/mode",
+  "topicType": "str",
+  "x": 140,
+  "y": 1020,
+  "wires": [
+   [
+    "crf_out_mode"
+   ]
+  ],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_out_mode",
+  "type": "mqtt out",
+  "name": "carrefour/cmd/mode",
+  "topic": "carrefour/cmd/mode",
+  "qos": "1",
+  "retain": "false",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "crf_broker",
+  "x": 400,
+  "y": 920,
+  "wires": [],
+  "z": "crf_tab"
+ },
+ {
+  "id": "crf_broker",
+  "type": "mqtt-broker",
+  "name": "Mosquitto carrefour (localhost:1883)",
+  "broker": "localhost",
+  "port": "1883",
+  "clientid": "",
+  "autoConnect": true,
+  "usetls": false,
+  "protocolVersion": "4",
+  "keepalive": "60",
+  "cleansession": true,
+  "autoUnsubscribe": true,
+  "birthTopic": "",
+  "closeTopic": "",
+  "willTopic": ""
+ },
+ {
+  "id": "crf_ui_tab",
+  "type": "ui_tab",
+  "name": "Carrefour El Jadida",
+  "icon": "traffic",
+  "order": 10,
+  "disabled": false,
+  "hidden": false
+ },
+ {
+  "id": "crf_g_feux",
+  "type": "ui_group",
+  "name": "Feux et mode",
+  "tab": "crf_ui_tab",
+  "order": 1,
+  "disp": true,
+  "width": "6",
+  "collapse": false,
+  "className": ""
+ },
+ {
+  "id": "crf_g_files",
+  "type": "ui_group",
+  "name": "Files d'attente",
+  "tab": "crf_ui_tab",
+  "order": 2,
+  "disp": true,
+  "width": "6",
+  "collapse": false,
+  "className": ""
+ },
+ {
+  "id": "crf_g_cmd",
+  "type": "ui_group",
+  "name": "Commandes",
+  "tab": "crf_ui_tab",
+  "order": 3,
+  "disp": true,
+  "width": "6",
+  "collapse": false,
+  "className": ""
+ },
+ {
+  "id": "crf_g_sante",
+  "type": "ui_group",
+  "name": "Santé du système",
+  "tab": "crf_ui_tab",
+  "order": 4,
+  "disp": true,
+  "width": "6",
+  "collapse": false,
+  "className": ""
+ }
+]

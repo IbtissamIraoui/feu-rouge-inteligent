@@ -32,3 +32,6 @@ wokwi/build/
 # Fond satellite de sumo-gui : images Esri, téléchargées par satellite_sumo.py (ne pas republier)
 reel/satellite.jpg
 reel/satellite.json
+
+# Historique écrit par Node-RED (données locales)
+carrefour_historique.csv

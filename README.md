@@ -27,9 +27,8 @@ Axe 2 = Rue Brahim Roudani et rue en face (feux **B** et **D**).
 
 ![Architecture du projet : maquette ESP32, réseau Wi-Fi et MQTT, PC avec le pont, SUMO et l'agent DQN, extensions Node-RED et n8n](docs/architecture.svg)
 
-Traits pleins : ce qui est réalisé. Pointillés violets : **Node-RED** et **n8n**, extensions prévues qui
-s'abonneraient au courtier MQTT (`carrefour/#`) pour la supervision, l'historique et les alertes.
-Elles ne font pas partie du code actuel.
+Traits pleins : le cœur du projet. Pointillés violets : **Node-RED** et **n8n**, abonnés au courtier MQTT
+(`carrefour/#`) pour la supervision, l'historique et les alertes WhatsApp (voir [Node-RED et n8n](#node-red-et-n8n)).
 
 ## Captures d'écran
 
@@ -53,7 +52,16 @@ Google Maps), et modes dans la barre de droite.
 </tr>
 </table>
 
-**Vidéo de démonstration** (1 min 38) : [`demo/demo_carrefour_intelligent.mp4`](demo/demo_carrefour_intelligent.mp4)
+**Vidéo de démonstration** (5 min) : [`demo/demo_carrefour_intelligent.mp4`](demo/demo_carrefour_intelligent.mp4)
+
+| Moment | Partie |
+|---|---|
+| 0:00 | Titre, le problème, l'architecture, le vrai carrefour dans SUMO (OpenStreetMap) |
+| 0:53 | L'interface : SUMO sur images satellite, modes, indicateurs, entraînement DQN, thème sombre |
+| 2:19 | L'agent DQN : ce qu'il mesure, décide et optimise ; courbe d'apprentissage |
+| 2:53 | La maquette réelle (ESP32, 4 feux) et la maquette simulée sur Wokwi |
+| 3:32 | Supervision Node-RED (tableau de bord, modes envoyés par MQTT, flux) et alertes WhatsApp avec n8n |
+| 4:15 | Comparaison des modes, résultats, bilan et perspectives |
 
 Images satellite © Esri, Maxar, Earthstar Geographics · Réseau routier © contributeurs OpenStreetMap.
 
@@ -153,6 +161,45 @@ Pour changer de mode depuis le PC : `mosquitto_pub -h 192.168.1.20 -t carrefour/
 
 Sur l'ESP32, MQTT tourne dans une tâche séparée (cœur 0) : si le courtier ne répond pas, les feux ne se figent
 pas, et la carte réessaie de se connecter toutes les 2 à 30 s.
+
+**Courtier avec Docker** (le plus simple) : `mqtt/mosquitto.conf` est prêt, et ce script lance (ou relance) le
+conteneur `mosquitto-carrefour` sur le port 1883, puis affiche l'adresse à mettre dans `SECRET_MQTT_HOST` :
+```
+powershell -ExecutionPolicy Bypass -File mqtt\demarrer-mosquitto.ps1
+```
+
+## Node-RED et n8n
+
+```
+ESP32 ⇄ Mosquitto (carrefour/#) ⇄ Node-RED : tableau de bord, historique CSV, détection des alertes
+                                        └─► n8n (webhook) ─► WhatsApp (API Cloud de Meta)
+```
+
+**Node-RED** (`node-red/carrefour_flux.json`, avec `node-red-dashboard`) :
+- tableau de bord `http://localhost:1880/ui`, onglet **Carrefour El Jadida** : feux et mode, files d'attente
+  (jauges et courbe sur 10 min), attente moyenne SUMO, boutons de mode (publiés sur `carrefour/cmd/mode`),
+  santé de la carte, de MQTT et de SUMO ;
+- historique : `carrefour_historique.csv` (date, mode, couleur des 2 axes, files d'attente, SUMO), écrit dans le
+  dossier d'où Node-RED est lancé ;
+- alertes envoyées à n8n :
+  - **bouchon** : au moins 10 véhicules arrêtés sur un axe pendant 60 s (une alerte par axe toutes les 10 min au plus) ;
+  - **ESP32 hors ligne**, puis **de nouveau en ligne** (testament MQTT `carrefour/dispo`) ;
+  - le nœud *Tester l'alerte WhatsApp* envoie une alerte d'essai.
+
+Installation : Node-RED → menu ☰ → *Import* → `node-red/carrefour_flux.json` → *Deploy*. Le flux se connecte à
+Mosquitto sur `localhost:1883` et appelle n8n sur `127.0.0.1:5678` (pas `localhost` : sous Windows, WSL peut
+occuper le même port en IPv6).
+
+**n8n** (`n8n/carrefour_alertes_whatsapp.json`) : webhook `POST /webhook/carrefour-alerte` → mise en forme du
+message → WhatsApp par l'API Cloud de Meta, avec le modèle approuvé `alerte_iot`
+(« Alerte IoT : {{1}}. Détail : {{2}}. … »), le même que le projet de température LM35.
+1. n8n → *Import from file* → `n8n/carrefour_alertes_whatsapp.json`.
+2. Nœud **WhatsApp** : remplacer `VOTRE_PHONE_NUMBER_ID` dans l'URL et `VOTRE_NUMERO_SANS_PLUS` dans le corps,
+   puis choisir l'identifiant **Header Auth** « WhatsApp Meta » (`Authorization: Bearer <jeton Meta>`).
+3. Activer (publier) le workflow.
+
+WhatsApp ne permet d'écrire en premier qu'avec un **modèle approuvé** par Meta : les alertes utilisent donc
+`alerte_iot`, et non un message libre.
 
 ## Vue satellite en direct (comme Google Maps)
 
@@ -285,6 +332,9 @@ sur 3 essais : `--graines 10` donne une comparaison plus solide.
 | `docs/captures/` | captures d'écran du README |
 | `demo/` | vidéo de démonstration |
 | `wokwi/` | maquette simulée sur Wokwi (schéma, secrets Wokwi, script de préparation) |
+| `mqtt/` | courtier Mosquitto : configuration et script de lancement Docker |
+| `node-red/carrefour_flux.json` | flux Node-RED : tableau de bord, historique, alertes |
+| `n8n/carrefour_alertes_whatsapp.json` | workflow n8n : alertes WhatsApp (API Cloud de Meta) |
 
 ## Licences et sources
 
