@@ -61,6 +61,8 @@ Google Maps), et modes dans la barre de droite.
 
 **Vidéo de démonstration** (5 min, voix off et sous-titres en français) : [`demo/demo_carrefour_intelligent.mp4`](demo/demo_carrefour_intelligent.mp4)
 
+La vidéo a été tournée avant la correction de la mesure : les chiffres à jour sont ceux de la partie [Résultats](#résultats-simulation-carrefour-réel).
+
 Réalisé par Ibtissam Iraoui, Rajae Elkamili, Houda Riad et Safaa Ouard.
 
 | Moment | Partie |
@@ -77,7 +79,7 @@ Images satellite © Esri, Maxar, Earthstar Geographics · Réseau routier © con
 ## Installation
 
 ```
-pip install eclipse-sumo traci sumolib numpy paho-mqtt pillow
+pip install -r requirements.txt
 ```
 
 Arduino IDE avec la carte **ESP32 Dev Module** et la bibliothèque **PubSubClient** (Nick O'Leary),
@@ -92,9 +94,9 @@ Les feux opposés en diagonale (A et C, B et D) changent ensemble.
 | Feu | Vert | Orange | Rouge |
 |---|---|---|---|
 | A | D19 | D18 | D4 |
-| B | D21 | D22 | D23 |
-| C | D13 | D27 | D26 |
-| D | D32 | D25 | D33 |
+| B | D26 | D14 | D13 |
+| C | D32 | D33 | D25 |
+| D | D21 | D22 | D23 |
 
 Patte longue de chaque LED vers la broche ; les pattes courtes d'un même feu reliées ensemble, puis une
 résistance de 220 Ω (100 Ω si les LED vertes sont trop faibles) vers GND.
@@ -113,11 +115,30 @@ Pour tester sans matériel, la même maquette existe en simulation sur **Wokwi**
 
 1. Copier `carrefour_esp32/secrets.example.h` en `carrefour_esp32/secrets.h` et y mettre le Wi-Fi.
    `secrets.h` n'est jamais publié (voir `.gitignore`).
-2. Ouvrir `carrefour_esp32/carrefour_esp32.ino` dans l'IDE Arduino (onglets `page.h` et `secrets.h` à côté), téléverser.
+2. Ouvrir `carrefour_esp32/carrefour_esp32.ino` dans l'IDE Arduino (onglets `feux.h`, `page.h` et `secrets.h` à côté), téléverser.
 3. Moniteur série à 115200 bauds : l'adresse de la page s'affiche (`Connecte. Ouvrir : http://…`).
    Sans Wi-Fi, l'ESP32 crée son propre réseau `Carrefour-ESP32` : page sur `http://192.168.4.1`.
 
 `#define MODE_TEST true` allume les LED une par une et affiche la broche testée : utile pour vérifier le câblage.
+
+## Sécurité des feux
+
+La carte applique ces règles elle-même, quoi que demandent la page, MQTT ou l'agent DQN :
+
+| Règle | Valeur |
+|---|---|
+| Vert minimal, dans tous les modes (sauf Stop et Nuit) | 5 s |
+| Vert maximal, dans tous les modes | 60 s, puis l'autre axe passe au vert |
+| Orange | 3 s au moins |
+| Tout-rouge | 2 s au moins : le temps de traverser les 27 m du carrefour à 50 km/h |
+| Stop et Nuit | passent par l'orange puis le tout-rouge avant de s'arrêter ou de clignoter |
+
+Cette logique tient dans [`carrefour_esp32/feux.h`](carrefour_esp32/feux.h), sans rien d'Arduino. Les tests exécutent
+ce même fichier sur le PC. `feux.py` est la même logique en Python, pour l'ESP32 virtuel et SUMO : un test vérifie que
+les deux donnent exactement les mêmes feux.
+
+**Limite :** la page et l'API n'ont pas de mot de passe. Toute personne sur le même Wi-Fi peut changer de mode ;
+les règles ci-dessus restent appliquées, mais c'est une maquette, pas un contrôleur à installer dans la rue.
 
 ## Lancer SUMO avec la carte
 
@@ -137,7 +158,7 @@ Autres usages :
 | `python pont_sumo_esp32.py --local smart --gui` | SUMO seul, sans carte (`auto`, `smart`, `aleatoire`, `dqn`) |
 | `python pont_sumo_esp32.py --web` | **sans carte** : un ESP32 virtuel sert la même interface sur `http://localhost:8000`, SUMO s'y connecte (`--local smart --web` choisit le mode de départ) |
 | `python esp32_simule.py 8080` puis `python pont_sumo_esp32.py --esp 127.0.0.1:8080` | tester le pont avec un ESP32 simulé |
-| `python pont_sumo_esp32.py --comparer --duree 1800 --graines 3` | comparer les 4 modes avec les mêmes voitures |
+| `python pont_sumo_esp32.py --comparer` | comparer les 4 modes avec les mêmes voitures (10 essais de 30 min) |
 | `python dqn_feux.py --episodes 100 --duree 1800` | entraîner l'agent DQN |
 | `python pont_sumo_esp32.py --mqtt 192.168.1.20 --gui` | comme `--esp`, mais par le courtier MQTT |
 | `python esp32_simule.py 8080 --mqtt 127.0.0.1` | ESP32 simulé qui parle aussi MQTT ; sa page est sur `http://127.0.0.1:8080` |
@@ -162,7 +183,7 @@ MQTT est facultatif : sans courtier, tout marche comme avant par HTTP.
 | `carrefour/cmd/trafic` | → ESP32 | `n1,n2` : véhicules en attente sur l'axe 1 et l'axe 2 |
 | `carrefour/cmd/sumo` | → ESP32 | `1` ou `1\|http://ip:port` (présence de SUMO), `0` à l'arrêt |
 | `carrefour/cmd/sim` | → ESP32 | `1` ou `0` : trafic simulé par la carte |
-| `carrefour/cmd/config` | → ESP32 | `vert,orange,toutrouge` en secondes, par exemple `5,2,1` |
+| `carrefour/cmd/config` | → ESP32 | `vert,orange,toutrouge` en secondes, par exemple `15,3,2` ; ramenés dans les limites de sécurité |
 | `carrefour/sumo/stats` | pont → | véhicules dans le réseau, arrivés, attente et trajet moyens |
 
 Pour suivre les messages : `mosquitto_sub -h 192.168.1.20 -t "carrefour/#" -v`.
@@ -287,9 +308,9 @@ Agent écrit avec numpy seulement, d'après Mali et Bousmah (2021).
 | Réseau | 9 entrées, 2 couches de 64 neurones (ReLU), 2 sorties, **Double DQN** (γ = 0,95) |
 | État | mesuré **près de la ligne d'arrêt**, comme des capteurs : par axe, voitures arrêtées à moins de 100 m, voitures présentes à moins de 150 m, attente de la voiture qui attend depuis le plus longtemps ; plus l'axe au vert et la durée du vert |
 | Action | axe 1 (A et C) ou axe 2 (B et D) au vert, décision toutes les 5 s |
-| Récompense | baisse de l'attente cumulée des voitures à moins de 150 m (÷ 100) : positive quand des voitures qui attendaient passent |
+| Récompense | moins le temps passé à l'arrêt par toutes les voitures depuis la dernière décision (÷ 100) : c'est l'attente mesurée à la fin. Une décision qui change d'axe dure 10 s au lieu de 5, et l'apprentissage en tient compte |
 | Sécurité | vert maximal de 60 s, puis l'autre axe passe au vert quoi que décide l'agent |
-| Entraînement | 100 épisodes de 1 800 s sur le carrefour réel, trafic de 0,4 à 2 fois le trafic normal |
+| Entraînement | 100 épisodes de 1 800 s sur le carrefour réel, trafic de 0,4 à 2 fois le trafic normal ; 4 agents entraînés, le meilleur choisi sur les essais 200 à 203 |
 
 Avant, l'agent comptait les voitures sur des routes d'arrivée allant jusqu'à 1,3 km : une voiture loin du
 carrefour pesait autant qu'une voiture devant le feu. Un modèle entraîné avec l'ancien état (7 entrées) est refusé :
@@ -299,34 +320,51 @@ En mode DQN (bouton de la page), l'agent tourne sur le PC et choisit l'axe ; l'E
 
 ## Résultats (simulation, carrefour réel)
 
-3 essais de 30 minutes avec piétons et heure de pointe, mêmes voitures pour chaque mode :
+10 essais de 30 minutes avec piétons et heure de pointe, mêmes voitures pour chaque mode. Toutes les voitures comptent,
+y compris celles qui sont encore en route ou bloquées à la fin :
 
-| Mode | Véhicules arrivés | Attente moyenne | Trajet maximal |
+| Mode | Véhicules arrivés | Attente moyenne | Attente la plus longue |
 |---|---|---|---|
-| Automatique (cycle fixe) | 1 171 | 11,2 s | 360 s |
-| Intelligent (règle) | **1 180** | 10,6 s | 313 s |
-| Aléatoire | 1 111 | 14,9 s | 376 s |
-| **DQN** | 1 177 | **10,1 s** | **280 s** |
+| Automatique (cycle fixe de 10 s) | 1 165 | 14,6 s | 161 s |
+| Intelligent (règle) | 1 157 | 16,8 s | 196 s |
+| Aléatoire | 1 138 | 22,5 s | 231 s |
+| **DQN** | 1 165 | **14,5 s** | 144 s |
 
-Le DQN a maintenant l'attente moyenne la plus faible (−10 % par rapport au cycle fixe, −5 % par rapport à la règle
-Intelligente) et le trajet maximal le plus court, en laissant passer presque autant de véhicules que la règle.
-L'ancienne version (état mesuré sur 1,3 km) laissait passer 1 069 véhicules pour 11,1 s d'attente.
+Écart d'attente moyenne du DQN, avec sa marge à 95 % :
 
-Deux corrections ont compté :
-- **Attente retenue sans limite pendant l'entraînement** (`--waiting-time-memory`) : par défaut, SUMO ne retient que
-  100 s d'attente par voiture. Un carrefour bloqué ne coûtait alors presque rien à l'agent, et certains essais
-  finissaient en blocage complet (moins de 500 véhicules).
-- **Vert maximal de 60 s** : quoi que décide l'agent, l'autre axe passe au vert après 60 s, comme sur un vrai contrôleur.
+| Trafic | Contre le cycle fixe | Contre la règle |
+|---|---|---|
+| Faible (moitié du normal) | **−0,6 s ± 0,3** | **−0,7 s ± 0,3** |
+| Normal | 0,0 s ± 2,3 | −2,3 s ± 2,7 |
+| Fort (+20 %) | −1,7 s ± 2,5 | **−5,6 s ± 3,8** |
 
-Ce sont des résultats de simulation, pas des mesures sur la maquette, et l'écart entre DQN et règle reste faible
-sur 3 essais : `--graines 10` donne une comparaison plus solide.
+En gras, les écarts prouvés. **À trafic normal, le DQN fait jeu égal avec un cycle fixe bien réglé.** Il fait mieux que
+lui à trafic faible, et mieux que la règle à trafic faible et fort, avec un seul modèle pour tous les trafics.
+
+Trois points ont changé la mesure par rapport aux premières versions du projet :
+- **Les voitures bloquées comptent.** La moyenne ne portait que sur les voitures arrivées : un carrefour bloqué
+  paraissait bon, puisque les voitures coincées n'y figuraient pas.
+- **Le carrefour ne se bloque plus.** Des voitures des deux axes restaient coincées au milieu. L'orange dure
+  maintenant 3 s et le tout-rouge 2 s, et deux voitures qui s'attendent mutuellement se débloquent après 30 s
+  (`ignore-junction-blocker` dans SUMO).
+- **Le cycle fixe est réglé.** Ses 10 s de vert, comme les durées de la règle, ont été choisies sur les essais 200 à 203,
+  jamais sur les 10 essais du tableau. Avec un cycle fixe mal réglé, n'importe quel agent paraît bon.
+
+Pour refaire ces mesures : `python pont_sumo_esp32.py --comparer`, puis avec `--scale 0.5` et `--scale 1.2`
+(et `--sortie` pour choisir le fichier). `python actualiser_page.py` recopie ensuite les chiffres dans la page de la carte.
+
+Ce sont des résultats de simulation, sur des débits estimés, pas des mesures dans la rue ni sur la maquette.
 
 ## Fichiers
 
 | Fichier | Rôle |
 |---|---|
-| `carrefour_esp32/` | firmware ESP32 (`carrefour_esp32.ino`, page web `page.h`, modèle `secrets.example.h`) |
+| `carrefour_esp32/` | firmware ESP32 (`carrefour_esp32.ino`, logique des feux `feux.h`, page web `page.h`, modèle `secrets.example.h`) |
 | `pont_sumo_esp32.py` | pont SUMO ⇄ ESP32, modes locaux, comparaison, serveur de la carte SUMO |
+| `feux.py` | la logique de `feux.h` en Python |
+| `simulateur.py` | choisit libsumo (rapide) ou TraCI |
+| `actualiser_page.py` | recopie les résultats mesurés dans la page de l'ESP32 |
+| `tests/` | tests automatiques |
 | `reseau.py`, `reseau.json` | description du réseau actif (réel ou simple) |
 | `construire_reel.py`, `gen_trafic.py` | construction du scénario réel, débits et profil horaire |
 | `reel/` | carte OSM et fichiers SUMO du carrefour réel |
@@ -334,7 +372,7 @@ sur 3 essais : `--graines 10` donne une comparaison plus solide.
 | `jumeau.html` | carte SUMO en direct (satellite, voitures, feux, circulation), intégrée dans l'interface |
 | `esp32_simule.py` | ESP32 simulé pour les tests |
 | `carrefour.*.xml`, `decor.py` | ancien carrefour simple dessiné à la main |
-| `resultats_comparaison.csv` | détail de la dernière comparaison |
+| `resultats_comparaison.csv`, `resultats_trafic_*.csv` | détail des comparaisons, essai par essai |
 | `satellite_sumo.py` | fond satellite de la fenêtre SUMO (images Esri, téléchargées une fois) |
 | `logo/` | logo du projet (`logo.svg` icône, `logo-horizontal.svg` avec le nom) |
 | `docs/architecture.svg` | schéma d'architecture |
@@ -345,6 +383,16 @@ sur 3 essais : `--graines 10` donne une comparaison plus solide.
 | `mqtt/` | courtier Mosquitto : configuration et script de lancement Docker |
 | `node-red/carrefour_flux.json` | flux Node-RED : tableau de bord, historique, alertes |
 | `n8n/carrefour_alertes_whatsapp.json` | workflow n8n : alertes WhatsApp (API Cloud de Meta) |
+
+## Tester
+
+```
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Les tests couvrent la sécurité des feux, la mesure de l'attente, l'essai qui bloquait le carrefour, et l'accord entre
+le programme, le README, la page et la maquette Wokwi. Sur GitHub, le programme est aussi compilé pour l'ESP32.
 
 ## Licences et sources
 

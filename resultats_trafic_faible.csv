@@ -1,0 +1,41 @@
+methode,graine,arrives,en_route,non_entres,attente_moy,attente_max,perte_moy
+Automatique,42,596,50,0,8.41,50.35,15.48
+Automatique,43,614,55,0,10.38,61.25,18.37
+Automatique,44,614,46,0,8.55,60.01,15.33
+Automatique,45,641,46,0,8.98,50.72,16.94
+Automatique,46,562,36,0,8.83,60.03,16.24
+Automatique,47,647,48,0,8.72,62.04,16.07
+Automatique,48,587,43,0,8.22,61.35,15.39
+Automatique,49,630,38,0,9.54,59.21,17.65
+Automatique,50,601,60,0,8.42,56.05,15.2
+Automatique,51,594,54,0,8.38,49.94,15.79
+Intelligent (règle),42,595,51,0,8.76,61.85,16.49
+Intelligent (règle),43,613,56,0,9.61,59.38,18.08
+Intelligent (règle),44,614,46,0,9.18,63.22,16.73
+Intelligent (règle),45,638,49,0,9.06,61.95,17.82
+Intelligent (règle),46,562,36,0,9.3,64.17,17.5
+Intelligent (règle),47,646,49,0,8.71,60.04,16.44
+Intelligent (règle),48,586,44,0,8.18,58.29,15.48
+Intelligent (règle),49,627,41,0,8.72,56.54,16.81
+Intelligent (règle),50,601,60,0,8.75,61.07,16.22
+Intelligent (règle),51,593,55,0,9.12,57.35,17.57
+Aléatoire,42,595,51,0,9.94,76.42,17.66
+Aléatoire,43,614,55,0,12.09,81.74,20.73
+Aléatoire,44,615,45,0,11.23,88.5,19.56
+Aléatoire,45,639,48,0,10.73,69.74,19.74
+Aléatoire,46,553,45,0,10.96,80.85,19.12
+Aléatoire,47,646,49,0,10.25,73.88,18.44
+Aléatoire,48,587,43,0,9.8,89.75,17.31
+Aléatoire,49,627,41,0,10.41,77.08,18.64
+Aléatoire,50,600,61,0,10.86,90.32,18.81
+Aléatoire,51,597,51,0,13.18,98.25,23.34
+DQN (apprentissage),42,597,49,0,7.69,58.45,14.03
+DQN (apprentissage),43,617,52,0,9.33,58.98,16.25
+DQN (apprentissage),44,612,48,0,7.78,68.64,14.06
+DQN (apprentissage),45,640,47,0,8.48,70.45,15.57
+DQN (apprentissage),46,562,36,0,8.4,63.04,15.39
+DQN (apprentissage),47,648,47,0,8.41,67.93,15.39
+DQN (apprentissage),48,587,43,0,8.09,79.38,14.73
+DQN (apprentissage),49,626,42,0,8.08,57.36,15.68
+DQN (apprentissage),50,601,60,0,7.83,59.76,14.33
+DQN (apprentissage),51,595,53,0,7.87,61.82,15.15

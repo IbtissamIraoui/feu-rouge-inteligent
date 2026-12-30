@@ -27,6 +27,7 @@ desktop.ini
 # Maquette Wokwi : copies générées par wokwi/preparer.py
 wokwi/sketch.ino
 wokwi/page.h
+wokwi/feux.h
 wokwi/build/
 
 # Fond satellite de sumo-gui : images Esri, téléchargées par satellite_sumo.py (ne pas republier)
