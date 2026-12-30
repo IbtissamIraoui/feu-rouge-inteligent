@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest==9.2.0
+# compilateur C++ des tests, seulement si g++ ou clang++ n'est pas installé (Windows)
+ziglang==0.17.1; sys_platform == "win32"

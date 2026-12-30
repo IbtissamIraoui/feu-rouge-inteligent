@@ -288,6 +288,8 @@ def main():
     </time>
     <processing>
         <time-to-teleport value="-1"/>
+        <!-- deux voitures qui s'attendent mutuellement au milieu du carrefour : après 30 s, l'une avance -->
+        <ignore-junction-blocker value="30"/>
         <ignore-route-errors value="true"/>
     </processing>
     <report>

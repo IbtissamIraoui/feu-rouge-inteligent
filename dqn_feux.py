@@ -12,8 +12,8 @@ réseau cible, Double DQN, politique epsilon-greedy.
                 la durée du vert (9 nombres entre 0 et 1)
   - Action    : 0 = axe 1 au vert (feux A et C), 1 = axe 2 au vert (feux B et D)
   - Décision  : toutes les 5 s (comme dans l'article de Mali et Bousmah, 2021)
-  - Récompense: baisse de l'attente cumulée des voitures proches du carrefour (÷ 100) :
-                positive quand des voitures qui attendaient passent, négative quand la file s'allonge
+  - Récompense: moins le temps passé à l'arrêt par toutes les voitures depuis la décision (÷ 100) :
+                c'est exactement l'attente qu'on mesure à la fin
 
 Entraînement :
   python dqn_feux.py --episodes 80
@@ -34,6 +34,7 @@ import xml.etree.ElementTree as ET
 
 import numpy as np
 
+import feux
 import reseau                         # réseau actif : réel (OpenStreetMap) ou simple
 
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
@@ -43,8 +44,7 @@ TLS = reseau.TLS
 APPROCHES = reseau.APPROCHES
 LETTRE = {0: "r", 1: "y", 2: "G"}
 INTERVALLE = 5.0     # une décision toutes les 5 s (vert minimum)
-VERT_MAX = 60.0      # sécurité : au-delà de 60 s de vert, l'autre axe passe au vert quoi que décide l'agent
-ORANGE, TOUT_ROUGE = 2.0, 1.0
+VERT_MAX = feux.VERT_MAX / 1000.0   # sécurité : au-delà de 60 s de vert, l'autre axe passe au vert quoi que décide l'agent
 NB_ENTREES, NB_ACTIONS = 9, 2
 PORTEE_ARRET = 100.0  # m : voitures arrêtées comptées jusqu'à 100 m de la ligne d'arrêt
 PORTEE = 150.0        # m : zone observée (voitures présentes, attente)
@@ -52,37 +52,38 @@ PORTEE = 150.0        # m : zone observée (voitures présentes, attente)
 
 # ----------------------------------------------------------------------------------------
 # Séquence des feux : la même que l'ESP32 en mode Manuel
-#   vert -> orange (2 s) -> tout rouge (1 s) -> vert de l'autre axe
+#   vert -> orange -> tout rouge -> vert de l'autre axe
 # ----------------------------------------------------------------------------------------
 class Sequence:
-    def __init__(self, axe=0, orange=ORANGE, rouge=TOUT_ROUGE):
-        self.o, self.r = orange, rouge
-        self.axe = self.voulu = axe
-        self.etat = "V"                  # V = vert, O = orange, R = tout rouge
-        self.debut = self.debut_vert = 0.0
+    """La logique de l'ESP32 (feux.py) en mode Manuel, avec l'heure en secondes. Elle démarre au vert."""
+
+    def __init__(self, axe=0):
+        self.feux = feux.Carrefour(0, "manual")
+        self.o, self.r = self.feux.orange / 1000.0, self.feux.rouge / 1000.0
+        self.feux.vouloir(axe)
+        self.feux.demarrer_au_vert(axe, 0)
+
+    @property
+    def axe(self):
+        return self.feux.phase // 3
+
+    @property
+    def au_vert(self):
+        return self.feux.phase in (0, 3)
+
+    @property
+    def debut_vert(self):
+        return self.feux.debut / 1000.0
 
     def vouloir(self, axe):
-        self.voulu = axe
+        self.feux.vouloir(axe)
 
     def avancer(self, t):
-        if self.etat == "V":
-            if self.voulu != self.axe:
-                self.etat, self.debut = "O", t
-        elif self.etat == "O":
-            if t - self.debut >= self.o - 1e-6:
-                self.etat, self.debut = "R", t
-        elif t - self.debut >= self.r - 1e-6:
-            self.axe, self.etat = self.voulu, "V"
-            self.debut = self.debut_vert = t
+        self.feux.mettre_a_jour(round(t * 1000))
 
     def codes(self):
         """Codes comme l'ESP32 : 0 rouge, 1 orange, 2 vert (axe 1, axe 2)."""
-        c = [0, 0]
-        if self.etat == "V":
-            c[self.axe] = 2
-        elif self.etat == "O":
-            c[self.axe] = 1
-        return c
+        return list(self.feux.etat)
 
     def delai_apres(self, axe_choisi):
         """Temps avant la prochaine décision."""
@@ -91,7 +92,7 @@ class Sequence:
     def permise(self, axe_choisi, t):
         """Action réellement appliquée : on ne garde jamais un axe au vert plus de VERT_MAX secondes
         (sinon l'autre axe attendrait sans fin : c'est la règle d'un vrai contrôleur de feux)."""
-        if axe_choisi == self.axe and self.etat == "V" and t - self.debut_vert >= VERT_MAX - 1e-6:
+        if axe_choisi == self.axe and self.au_vert and t - self.debut_vert >= VERT_MAX - 1e-6:
             return 1 - self.axe
         return axe_choisi
 
@@ -135,7 +136,7 @@ class Observateur:
 
     def mesurer(self):
         tv, tl = self.traci.vehicle, self.traci.lane
-        m = {"arretes": [0, 0], "proches": [0, 0], "attente_max": [0.0, 0.0], "attente_cumul": [0.0, 0.0]}
+        m = {"arretes": [0, 0], "proches": [0, 0], "attente_max": [0.0, 0.0]}
         for axe in (0, 1):
             for voie, longueur, reste in self.voies[axe]:
                 for v in tl.getLastStepVehicleIDs(voie):
@@ -145,14 +146,13 @@ class Observateur:
                     m["proches"][axe] += 1
                     att = tv.getWaitingTime(v)                  # attente depuis le dernier arrêt
                     m["attente_max"][axe] = max(m["attente_max"][axe], att)
-                    m["attente_cumul"][axe] += tv.getAccumulatedWaitingTime(v)
                     if d <= PORTEE_ARRET and tv.getSpeed(v) < 0.1:
                         m["arretes"][axe] += 1
         return m
 
 
 # ----------------------------------------------------------------------------------------
-# Réseau de neurones (numpy) : 7 -> 64 -> 64 -> 2
+# Réseau de neurones (numpy) : 9 -> 64 -> 64 -> 2
 # ----------------------------------------------------------------------------------------
 class Reseau:
     def __init__(self, cache=64, rng=None):
@@ -230,6 +230,7 @@ class AgentDQN:
         self.S2 = np.zeros((capacite, NB_ENTREES))
         self.A = np.zeros(capacite, dtype=int)
         self.R = np.zeros(capacite)
+        self.G = np.zeros(capacite)          # actualisation : une décision dure 5 s, ou 10 s si on change d'axe
         self.etapes = 0
         self.perte = 0.0
 
@@ -238,9 +239,10 @@ class AgentDQN:
             return int(self.rng.integers(NB_ACTIONS))
         return int(np.argmax(self.en_ligne.q(s)[0]))
 
-    def memoriser(self, s, a, r, s2):
+    def memoriser(self, s, a, r, s2, duree):
         i = self.i
         self.S[i], self.A[i], self.R[i], self.S2[i] = s, a, r, s2
+        self.G[i] = self.gamma ** (duree / INTERVALLE)
         self.i = (i + 1) % self.cap
         self.n = min(self.n + 1, self.cap)
 
@@ -252,7 +254,7 @@ class AgentDQN:
         # Double DQN : le réseau en ligne choisit l'action suivante, le réseau cible l'évalue
         # (évite de surestimer les valeurs Q, van Hasselt et al., 2016)
         a2 = self.en_ligne.q(s2).argmax(axis=1)
-        cible = r + self.gamma * self.cible.q(s2)[np.arange(self.batch), a2]
+        cible = r + self.G[idx] * self.cible.q(s2)[np.arange(self.batch), a2]
         q, cache = self.en_ligne.avant(s)
         err = q[np.arange(self.batch), a] - cible
         dq = np.zeros_like(q)
@@ -276,26 +278,40 @@ class Pilote:
         self.seq = Sequence(0)
         self.prochain = INTERVALLE
         self.obs = None
+        self.axe_reel, self.debut_reel = None, 0.0
         self.derniere = None             # dernière décision : {"t", "axe", "q", "mesures"}
 
-    def pas(self, t, files=None, totaux=None):
+    def pas(self, t, reels=None):
         """Retourne (codes des feux, axe choisi si une décision vient d'être prise sinon None).
-        Les mesures sont lues directement dans SUMO (files et totaux ne servent plus, gardés par compatibilité)."""
-        self.seq.avancer(t)
-        decision = None
-        if t >= self.prochain - 1e-6 and self.seq.etat == "V":
-            if self.obs is None:
-                import traci
-                self.obs = Observateur(traci)
-            m = self.obs.mesurer()
-            s = caracteristiques(m, self.seq.axe, t - self.seq.debut_vert)
-            decision = self.seq.permise(int(self.choisir(s)), t)
-            q = [round(float(v), 3) for v in self.reseau_q.q(s)[0]] if self.reseau_q else None
-            self.derniere = {"t": round(t, 1), "axe": decision, "q": q,
-                             "arretes": m["arretes"], "attente_max": [round(x, 1) for x in m["attente_max"]]}
-            self.prochain = t + self.seq.delai_apres(decision)
-            self.seq.vouloir(decision)
-        return self.seq.codes(), decision
+        reels : couleurs montrées par la vraie carte ; l'agent raisonne alors sur elles, pas sur sa propre séquence."""
+        if reels is None:
+            decision = self._decider(t, self.seq.axe, self.seq.debut_vert) if self.seq.au_vert else None
+            if decision is not None:
+                self.seq.vouloir(decision)
+            self.seq.avancer(t)
+            return self.seq.codes(), decision
+        axe = reels.index(2) if 2 in reels else None
+        if axe != self.axe_reel:
+            self.axe_reel, self.debut_reel = axe, t
+            self.prochain = t + INTERVALLE
+        return reels, (None if axe is None else self._decider(t, axe, self.debut_reel))
+
+    def _decider(self, t, axe, debut_vert):
+        if t < self.prochain - 1e-6:
+            return None
+        if self.obs is None:
+            from simulateur import traci
+            self.obs = Observateur(traci)
+        m = self.obs.mesurer()
+        s = caracteristiques(m, axe, t - debut_vert)
+        decision = int(self.choisir(s))
+        if decision == axe and t - debut_vert >= VERT_MAX - 1e-6:
+            decision = 1 - axe
+        q = [round(float(v), 3) for v in self.reseau_q.q(s)[0]] if self.reseau_q else None
+        self.derniere = {"t": round(t, 1), "axe": decision, "q": q,
+                         "arretes": m["arretes"], "attente_max": [round(x, 1) for x in m["attente_max"]]}
+        self.prochain = t + INTERVALLE + (0 if decision == axe else self.seq.o + self.seq.r)
+        return decision
 
 
 def pilote_dqn(chemin=MODELE):
@@ -330,7 +346,7 @@ def ecrire_routes(chemin, f1, f2):
 
 class EnvSumo:
     def __init__(self, duree=900, pas=0.1):
-        import traci
+        from simulateur import traci
         from sumolib import checkBinary
         self.traci, self.binaire = traci, checkBinary("sumo")
         self.duree, self.dt = duree, pas
@@ -343,9 +359,7 @@ class EnvSumo:
         self.traci.start([self.binaire, "-c", CFG, "--route-files", self.routes, "--seed", str(graine),
                           "--step-length", str(self.dt), "--tripinfo-output", self.sortie,
                           "--duration-log.disable", "true",
-                          # attente retenue sans limite (100 s par défaut) : sinon un carrefour bloqué
-                          # ne coûterait presque rien à l'agent, et il n'apprendrait pas à l'éviter
-                          "--waiting-time-memory", "100000"])
+])
         self.axe_du_lien = reseau.axes_des_liens(self.traci.trafficlight.getControlledLinks(TLS))
         if not hasattr(self, "obs"):
             self.obs = Observateur(self.traci)
@@ -373,15 +387,16 @@ class EnvSumo:
             self.t = round(self.t + self.dt, 6)
 
     def pas(self, action):
-        """Retourne (état suivant, récompense, fini, action réellement appliquée)."""
+        """Retourne (état suivant, récompense, fini, action réellement appliquée, durée en s)."""
         action = self.seq.permise(action, self.t)
-        avant = sum(self.mesures["attente_cumul"])
+        depart = self.t
         self.prochain = self.t + self.seq.delai_apres(action)
         self.seq.vouloir(action)
-        self.avancer_jusqu(self.prochain)
-        s2 = self.observer()
-        apres = sum(self.mesures["attente_cumul"])
-        return s2, (avant - apres) / 100.0, self.t >= self.duree, action
+        arret = 0.0                                    # voitures à l'arrêt x secondes, sur toutes les arrivées
+        while self.t < self.prochain - 1e-6:
+            self.avancer_jusqu(min(self.t + 1.0, self.prochain))
+            arret += sum(self.traci.edge.getLastStepHaltingNumber(e) for axe in (0, 1) for e in APPROCHES[axe])
+        return self.observer(), -arret / 100.0, self.t >= self.duree, action, self.t - depart
 
     def fermer(self):
         try:
@@ -415,8 +430,8 @@ def entrainer(args):
         total, fini = 0.0, False
         while not fini:
             a = agent.agir(s, epsilon)
-            s2, r, fini, a = env.pas(a)
-            agent.memoriser(s, a, r, s2)
+            s2, r, fini, a, duree = env.pas(a)
+            agent.memoriser(s, a, r, s2, duree)
             agent.apprendre()
             s, total = s2, total + r
         attente, trajet, n = env.fermer()

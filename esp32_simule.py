@@ -11,165 +11,73 @@ Avec MQTT (courtier Mosquitto sur le PC) :
 """
 import argparse
 import json
+import random
 import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-VERT_MIN, VERT_MAX, PAR_VOITURE, ECOULEMENT = 5000, 20000, 1000, 2000
-NOMS = ["auto", "smart", "manual", "night", "stop", "dqn"]
-ROUGE, ORANGE, VERT, ETEINT = 0, 1, 2, 3          # codes envoyés à la page web
+import feux
 
 
 def ms():
     return int(time.monotonic() * 1000)
 
 
-class Carrefour:
+class CarteVirtuelle(feux.Carrefour):
+    """La logique des feux (feux.py) avec ce que la carte ajoute autour : trafic simulé, état en JSON, commandes."""
+
     def __init__(self):
+        super().__init__(ms())
         self.verrou = threading.RLock()
-        self.mode, self.phase = "auto", 0
-        self.vert, self.orange, self.tout_rouge = 5000, 2000, 1000
-        self.duree_vert = 5000
-        self.etat = [ROUGE, ROUGE]
-        self.axe_manuel = 0
-        self.voitures, self.passes, self.cycles = [0, 0], [0, 0], 0
-        self.sim = False
-        self.sumo_vu = 0
+        self.sim, self.dernier_sim = False, 0
         self.sumo_url = ""
-        self.debut = self.dernier_ecoulement = ms()
-        self.dernier_clignote = self.dernier_sim = 0
-        self.clignote = False
         self.debut_ms = ms()
         self.mqtt = None                               # None = MQTT désactivé, sinon connecté (True/False)
-        self.change = True                             # un feu ou le mode a changé : publier sur MQTT
-        self.entrer_phase(0)
 
-    def calcul_vert(self, axe):
-        return min(VERT_MAX, VERT_MIN + PAR_VOITURE * self.voitures[axe])
-
-    def entrer_phase(self, p):
-        self.phase, self.debut, self.dernier_ecoulement = p, ms(), ms()
-        self.change = True
-        if p == 0:
-            self.etat = [VERT, ROUGE]
-            self.duree_vert = self.calcul_vert(0) if self.mode == "smart" else self.vert
-        elif p == 1:
-            self.etat = [ORANGE, ROUGE]
-        elif p == 3:
-            self.etat = [ROUGE, VERT]
-            self.duree_vert = self.calcul_vert(1) if self.mode == "smart" else self.vert
-        elif p == 4:
-            self.etat = [ROUGE, ORANGE]
-        else:
-            self.etat = [ROUGE, ROUGE]
-
-    def changer_mode(self, m):
-        ancien, self.mode = self.mode, m
-        self.change = True
-        if m == "night":
-            self.clignote, self.dernier_clignote = False, 0
-        elif m == "stop":
-            self.etat = [ROUGE, ROUGE]
-        elif ancien in ("night", "stop"):
-            self.entrer_phase(2 if (m in ("manual", "dqn") and self.axe_manuel == 1) else 5)
-        elif self.phase in (0, 3):
-            self.duree_vert = self.calcul_vert(0 if self.phase == 0 else 1) if m == "smart" else self.vert
-
-    def sumo_actif(self):
-        return self.sumo_vu > 0 and ms() - self.sumo_vu < 3000
-
-    def mettre_a_jour(self):
+    def avancer(self):
         now = ms()
-        if self.mode == "dqn" and not self.sumo_actif():      # SUMO perdu : repli sur le mode Intelligent
-            self.changer_mode("smart")
-        if self.sim and now - self.dernier_sim >= 1500:
+        if self.sim and not self.sumo_actif(now) and now - self.dernier_sim >= 1500:
             self.dernier_sim = now
-            import random
             a = random.randrange(2)
-            if self.voitures[a] < 30:
-                self.voitures[a] += random.randint(1, 2)
-        if self.mode == "night":
-            if now - self.dernier_clignote >= 500:
-                self.dernier_clignote, self.clignote = now, not self.clignote
-                self.etat = [ORANGE if self.clignote else ETEINT] * 2
-                self.change = True
-            return
-        if self.mode == "stop":
-            return
-        el, p = now - self.debut, self.phase
-        if p in (0, 3):
-            a = 0 if p == 0 else 1
-            if now - self.dernier_ecoulement >= ECOULEMENT:
-                self.dernier_ecoulement = now
-                if self.voitures[a] > 0 and not self.sumo_actif():   # avec SUMO, les voitures partent vraiment
-                    self.voitures[a] -= 1
-                    self.passes[a] += 1
-            fin = False
-            if self.mode == "auto":
-                fin = el >= self.vert
-            elif self.mode == "smart":
-                fin = el >= self.duree_vert or (el >= VERT_MIN and self.voitures[a] == 0 and self.voitures[1 - a] > 0)
-            elif self.mode in ("manual", "dqn"):
-                fin = self.axe_manuel != a
-            if fin:
-                self.entrer_phase(p + 1)
-        elif p in (1, 4):
-            if el >= self.orange:
-                self.entrer_phase(p + 1)
-        elif el >= self.tout_rouge:
-            suivante = (p + 1) % 6
-            if suivante == 0:
-                self.cycles += 1
-            self.entrer_phase(suivante)
-
-    def temps_restant(self):
-        if self.mode in ("night", "stop"):
-            return -1
-        p = self.phase
-        if p in (0, 3):
-            if self.mode in ("manual", "dqn"):
-                return -1
-            total = self.duree_vert if self.mode == "smart" else self.vert
-        elif p in (1, 4):
-            total = self.orange
-        else:
-            total = self.tout_rouge
-        return max(0, total - (ms() - self.debut))
+            self.trafic(a, self.voitures[a] + random.randint(1, 2))
+        self.mettre_a_jour(now)
 
     def statut(self):
+        now = ms()
         return {"mode": self.mode, "l": self.etat, "c": self.voitures, "sim": self.sim,
-                "green": self.duree_vert, "phase": self.phase, "rem": self.temps_restant(),
-                "cycles": self.cycles, "passed": self.passes, "sumo": self.sumo_actif(), "url": self.sumo_url if self.sumo_actif() else "",
-                "cfg": {"g": self.vert // 1000, "y": self.orange // 1000, "r": self.tout_rouge // 1000},
-                "sys": {"up": (ms() - self.debut_ms) // 1000, "rssi": -55, "heap": 0, "mqtt": self.mqtt}}
+                "green": self.duree_vert, "phase": self.phase, "rem": self.temps_restant(now),
+                "cycles": self.cycles, "passed": self.passes, "sumo": self.sumo_actif(now),
+                "url": self.sumo_url if self.sumo_actif(now) else "",
+                "cfg": {"g": self.vert // 1000, "y": self.orange // 1000, "r": self.rouge // 1000},
+                "sys": {"up": (now - self.debut_ms) // 1000, "rssi": -55, "heap": 0, "mqtt": self.mqtt}}
+
+    def presence_sumo(self, on, url=""):
+        self.signal_sumo(on, ms())
+        if url.startswith("http://") and len(url) < 80:
+            self.sumo_url = url
 
     # Commandes MQTT : mêmes sujets que le firmware
     def commande_mqtt(self, sujet, v):
         v = v.strip()
-        if sujet == "carrefour/cmd/mode" and v in NOMS:
-            if v != "dqn" or self.sumo_actif():
-                self.changer_mode(v)
+        if sujet == "carrefour/cmd/mode" and v in feux.MODES:
+            self.changer_mode(v, ms())
         elif sujet == "carrefour/cmd/manuel":
-            self.axe_manuel = max(0, min(1, int(v)))
+            self.vouloir(int(v))
         elif sujet == "carrefour/cmd/trafic":
-            n1, n2 = v.split(",")
-            self.voitures = [max(0, min(30, int(n1))), max(0, min(30, int(n2)))]
+            for axe, n in enumerate(v.split(",")[:2]):
+                self.trafic(axe, int(n))
         elif sujet == "carrefour/cmd/sumo":
             on, _, url = v.partition("|")
-            self.sumo_vu = ms() if on == "1" else 0
-            if url.startswith("http://") and len(url) < 80:
-                self.sumo_url = url
+            self.presence_sumo(on == "1", url)
         elif sujet == "carrefour/cmd/sim":
             self.sim = v == "1"
         elif sujet == "carrefour/cmd/config":
-            g, y, r = (int(x) for x in v.split(","))
-            self.vert, self.orange = max(3, min(30, g)) * 1000, max(1, min(5, y)) * 1000
-            self.tout_rouge = max(0, min(3, r)) * 1000
+            self.regler(*(int(x) for x in v.split(",")))
 
 
-C = Carrefour()
+C = CarteVirtuelle()
 
 
 def page_esp32():
@@ -196,24 +104,19 @@ class Api(BaseHTTPRequestHandler):
                     corps, type_ = json.dumps(C.statut()), "application/json"
                 else:
                     corps, type_ = "ok", "text/plain"
-                    if u.path == "/api/mode" and q.get("m") in NOMS:
-                        if q["m"] == "dqn" and not C.sumo_actif():
+                    if u.path == "/api/mode" and q.get("m") in feux.MODES:
+                        if not C.changer_mode(q["m"], ms()):
                             corps, code = "sumo", 409
-                        else:
-                            C.changer_mode(q["m"])
                     elif u.path == "/api/manual":
-                        C.axe_manuel = max(0, min(1, int(q.get("g", 0))))
+                        C.vouloir(int(q.get("g", 0)))
                     elif u.path == "/api/traffic":
-                        C.voitures[max(0, min(1, int(q["g"])))] = max(0, min(30, int(q["n"])))
+                        C.trafic(int(q["g"]), int(q["n"]))
                     elif u.path == "/api/sumo":
-                        C.sumo_vu = ms() if q.get("on") == "1" else 0
-                        C.sumo_url = q.get("url", "")[:80]
+                        C.presence_sumo(q.get("on") == "1", q.get("url", ""))
                     elif u.path == "/api/sim":
                         C.sim = q.get("on") == "1"
                     elif u.path == "/api/config":
-                        C.vert = max(3, min(30, int(q["green"]))) * 1000
-                        C.orange = max(1, min(5, int(q["yellow"]))) * 1000
-                        C.tout_rouge = max(0, min(3, int(q["allred"]))) * 1000
+                        C.regler(int(q["green"]), int(q["yellow"]), int(q["allred"]))
             except (KeyError, ValueError):
                 corps, type_ = "erreur", "text/plain"
         octets = corps.encode()
@@ -227,7 +130,7 @@ class Api(BaseHTTPRequestHandler):
 def boucle():
     while True:
         with C.verrou:
-            C.mettre_a_jour()
+            C.avancer()
         time.sleep(0.02)
 
 

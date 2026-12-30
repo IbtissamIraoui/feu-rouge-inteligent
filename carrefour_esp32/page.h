@@ -152,7 +152,7 @@ input[type=range]:disabled{opacity:.45}
 .tbtn{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;border:1px solid var(--mark);background:transparent;color:var(--mark);font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:background .2s,color .2s,transform .12s}
 .tbtn:hover{background:var(--mark);color:#26282c}
 .tbtn:active{transform:scale(.96)}
-.ov{position:fixed;inset:0;background:rgba(10,12,15,.8);display:none;justify-content:center;align-items:flex-start;padding:16px;overflow:auto;z-index:20}
+.ov{position:fixed;inset:0;background:rgba(10,12,15,.8);display:none;justify-content:center;align-items:flex-start;padding:16px;overflow:auto;z-index:100}
 .ov.open{display:flex}
 .dlg{position:relative;background:var(--sign);width:min(780px,100%);margin:auto 0;border-radius:18px;padding:22px;
   box-shadow:inset 0 0 0 3px var(--sign),inset 0 0 0 5px rgba(244,242,234,.9),0 6px 0 #062a57}
@@ -510,9 +510,9 @@ input[type=range]{accent-color:var(--primary)}
       </div>
       <div class="sign">
         <h2>Durées des feux</h2>
-        <div class="set"><label for="sg">Vert</label><input type="range" id="sg" min="3" max="30" value="5" oninput="$('vg').textContent=this.value"><b><span id="vg">5</span> s</b></div>
-        <div class="set"><label for="sy">Orange</label><input type="range" id="sy" min="1" max="5" value="2" oninput="$('vy').textContent=this.value"><b><span id="vy">2</span> s</b></div>
-        <div class="set"><label for="sr">Tout rouge</label><input type="range" id="sr" min="0" max="3" value="1" oninput="$('vr').textContent=this.value"><b><span id="vr">1</span> s</b></div>
+        <div class="set"><label for="sg">Vert</label><input type="range" id="sg" min="5" max="60" value="10" oninput="$('vg').textContent=this.value"><b><span id="vg">10</span> s</b></div>
+        <div class="set"><label for="sy">Orange</label><input type="range" id="sy" min="3" max="5" value="3" oninput="$('vy').textContent=this.value"><b><span id="vy">3</span> s</b></div>
+        <div class="set"><label for="sr">Tout rouge</label><input type="range" id="sr" min="2" max="4" value="2" oninput="$('vr').textContent=this.value"><b><span id="vr">2</span> s</b></div>
         <button class="btn" onclick="saveCfg()">Enregistrer les durées</button>
       </div>
   </section>
@@ -536,7 +536,7 @@ input[type=range]{accent-color:var(--primary)}
       <h2 id="dt">Entraînement de l'agent DQN</h2>
       <button class="x" id="dx" onclick="closeDqn()" aria-label="Fermer"><i class="ic" data-ic="fermer"></i></button>
     </div>
-    <p class="desc">Un agent apprend, par essais dans le simulateur SUMO, quel axe mettre au vert toutes les 5 secondes. À chaque épisode (30 minutes de trafic simulé, avec une heure de pointe), il est récompensé quand l'attente des voitures proches du carrefour baisse. Au fil des épisodes, il cherche à la réduire.</p>
+    <p class="desc">Un agent apprend, par essais dans le simulateur SUMO, quel axe mettre au vert toutes les 5 secondes. À chaque épisode (30 minutes de trafic simulé, plus ou moins dense d'un épisode à l'autre), il perd des points à chaque seconde passée à l'arrêt par une voiture. Au fil des épisodes, il cherche à la réduire.</p>
     <div class="tabs" role="group" aria-label="Courbe affichée">
       <button class="mode act" data-t="w" onclick="dqnTab('w')">Attente moyenne</button>
       <button class="mode" data-t="r" onclick="dqnTab('r')">Récompense</button>
@@ -552,12 +552,12 @@ input[type=range]{accent-color:var(--primary)}
     <p class="fine" id="tnote"></p>
     <h3>Résultat après entraînement</h3>
     <div class="res" id="res"></div>
-    <p class="fine">Attente moyenne par véhicule, mesurée dans SUMO sur 3 essais de 30 minutes que l'agent n'a jamais vus. Ce sont des résultats de simulation, pas des mesures sur le montage.</p>
+    <p class="fine">Attente moyenne par véhicule, mesurée dans SUMO sur <span id="nEssais"></span> essais de 30 minutes que l'agent n'a jamais vus, en comptant aussi les voitures encore bloquées à la fin. Ce sont des résultats de simulation, pas des mesures sur le montage.</p>
     <h3>Comment l'agent est construit</h3>
     <ul class="facts">
       <li><b>Ce qu'il voit :</b> près de la ligne d'arrêt, comme des capteurs : voitures arrêtées à moins de 100 m, voitures présentes à moins de 150 m et attente la plus longue sur chaque axe, plus l'axe au vert et la durée du vert (9 nombres).</li>
       <li><b>Ce qu'il choisit :</b> l'axe 1 (feux A et C) ou l'axe 2 (feux B et D) au vert.</li>
-      <li><b>Sa récompense :</b> la baisse de l'attente cumulée des voitures proches du carrefour. Elle est positive quand des voitures qui attendaient passent.</li>
+      <li><b>Sa récompense :</b> moins le temps passé à l'arrêt par toutes les voitures depuis sa dernière décision.</li>
       <li><b>Son cerveau :</b> réseau de neurones 9 → 64 → 64 → 2, mémoire d'expériences, réseau cible, Double DQN.</li>
       <li><b>Son entraînement :</b> 100 épisodes avec un trafic différent à chaque fois.</li>
     </ul>
@@ -820,8 +820,9 @@ function renderAxes(){
   for(let a=0;a<2;a++){
     const l=S.l[a];
     let big="–",unit="",sub="",frac=0,txt=NOM[l],color=COL[l];
-    if(m==="night"){txt="Clignotant";color=COL[1];big="";sub="Orange clignotant";}
-    else if(m==="stop"){sub="Arrêt général";}
+    if(m==="night"&&l!==0&&S.l[0]===S.l[1]){txt="Clignotant";color=COL[1];big="";sub="Orange clignotant";}
+    else if(m==="stop"&&l===0){sub="Arrêt général";}
+    else if(m==="night"&&l===0){sub="Avant le clignotant";}
     else if(l===2){
       if(rem<0){big="∞";sub=m==="dqn"?"Décidé par l'agent DQN":"Maintenu au vert";frac=1;}
       else{big=sec(rem);unit=" s";sub="avant l'orange";frac=1-rem/Math.max(1,S.green);}
@@ -985,14 +986,14 @@ function frame(now){
 requestAnimationFrame(frame);
 
 /* ---------- Entraînement du DQN ---------- */
-const TW=[15.53,18.16,11.38,13.22,9.49,7.93,11.17,7.6,8.28,11.51,17.07,11.68,14.57,8.75,11.36,8.64,15.47,11.14,11.24,17.21,10.51,8.62,8.95,7.69,12.6,16.15,9.86,11.64,8.34,11.81,9.2,13.01,8.07,10.78,11.97,10.63,13.34,10.0,8.3,9.02,12.27,10.48,10.37,7.28,10.13,11.0,12.98,8.26,8.49,11.77,9.15,13.91,8.71,11.78,9.56,6.38,9.33,11.59,8.4,7.84,7.09,6.91,11.7,9.12,8.24,11.12,10.83,8.23,13.75,8.23,9.06,8.5,9.93,9.86,6.35,11.72,5.73,6.61,10.8,8.29,10.1,10.48,11.51,8.99,9.19,8.47,8.54,7.49,10.08,12.9,9.96,8.36,12.17,10.05,9.94,10.32,8.73,10.73,18.13,9.63];
-const TR=[-0.85,-9.43,-0.05,-2.6,-0.45,-0.04,-0.05,-0.09,-1107.31,-1.2,-0.04,-7.95,-2.54,-0.1,0.0,-1.06,-0.12,-0.06,-0.17,-788.2,0.0,0.0,-0.02,-1.09,-1.82,-2.23,-626.95,-738.82,-0.03,-0.04,-0.93,-0.52,-1.07,-0.04,-0.53,0.0,-0.0,-0.55,-0.85,-0.19,-0.3,-71.68,-0.02,-0.04,-0.08,-0.18,-1.6,-0.11,-1.09,-0.45,-1275.39,-476.24,-473.4,-0.0,-1.43,-0.35,-0.99,-1.28,-0.02,-0.36,-0.45,-0.0,-0.67,-0.36,-0.22,-0.39,-0.04,0.0,-0.17,-0.21,-0.08,0.0,-0.54,-0.21,0.0,-0.03,-0.18,0.0,-0.24,-0.0,0.0,-1.33,-0.26,-1536.75,-0.0,-0.0,-0.41,-0.82,-0.03,-0.23,-0.33,-0.28,-0.19,-1.14,-1.02,-0.06,-0.67,-0.37,-14.78,0.0];
+const TW=[25.4,12.68,17.11,9.44,8.88,20.94,10.07,23.93,10.49,15.08,9.16,10.1,20.41,13.58,26.39,11.82,14.04,10.13,11.48,10.12,12.04,8.62,20.08,11.68,22.6,8.42,14.29,9.24,8.96,12.59,12.29,7.36,8.31,12.59,9.94,7.59,13.03,7.33,10.98,7.04,6.5,15.28,10.42,11.43,17.6,7.67,5.71,11.57,7.18,10.33,11.55,6.98,7.62,12.51,7.59,7.75,10.95,9.04,9.56,12.75,5.61,7.12,9.93,13.99,8.78,5.24,11.18,10.49,12.18,13.9,11.88,8.02,6.34,12.96,7.4,5.92,9.87,7.04,6.35,10.33,18.58,12.13,10.11,7.71,10.3,12.03,17.85,7.8,10.83,13.55,10.15,14.41,15.29,8.39,21.2,9.4,13.6,10.25,7.59,12.88];
+const TR=[-319.13,-38.58,-168.26,-43.42,-53.63,-202.65,-66.19,-272.88,-70.01,-112.02,-55.61,-34.05,-276.49,-143.75,-278.05,-93.99,-62.7,-71.29,-112.63,-82.23,-59.17,-46.02,-220.06,-109.88,-264.72,-41.45,-145.36,-68.1,-68.48,-46.54,-87.99,-49.93,-30.25,-78.1,-25.88,-46.17,-38.51,-29.22,-91.66,-30.6,-19.55,-165.75,-46.1,-66.69,-203.1,-39.08,-43.6,-77.41,-32.25,-45.14,-91.54,-41.46,-19.8,-82.51,-64.29,-19.04,-91.75,-37.55,-27.77,-44.44,-14.15,-19.63,-56.99,-62.37,-60.99,-26.53,-99.22,-73.31,-88.11,-83.48,-54.08,-20.05,-36.46,-81.12,-11.4,-45.8,-40.93,-43.51,-27.82,-29.84,-170.12,-31.21,-80.11,-66.58,-41.38,-99.99,-205.16,-30.51,-74.98,-113.67,-26.34,-161.38,-150.26,-22.72,-195.51,-52.14,-54.92,-27.35,-21.67,-77.55];
 const TNOTE={
-  w:"Chaque point est un épisode. Le trafic change à chaque épisode, les points sont donc dispersés. La ligne jaune est la moyenne sur 10 épisodes : l'attente baisse nettement.",
-  r:"Récompense totale d'un épisode : la baisse de l'attente des voitures proches du carrefour (plus haut = mieux). Elle dépend aussi du trafic de l'épisode, d'où la dispersion. La ligne jaune est la moyenne sur 10 épisodes.",
+  w:"Chaque point est un épisode. Le trafic change à chaque épisode, les points sont donc dispersés. La ligne est la moyenne sur 10 épisodes : l'attente baisse pendant l'exploration, puis se stabilise.",
+  r:"Récompense totale d'un épisode : moins le temps passé à l'arrêt par toutes les voitures (plus haut = mieux). Elle dépend aussi du trafic de l'épisode, d'où la dispersion. La ligne est la moyenne sur 10 épisodes.",
   e:"ε est la part des décisions prises au hasard. Elle baisse de 100 % à 5 % pendant les 60 premiers épisodes : l'agent explore d'abord, puis utilise ce qu'il a appris."};
-const RES=[
-  ["Carrefour réel d'El Jadida (OpenStreetMap), avec piétons et heure de pointe",[["Automatique",11.2,"référence"],["Intelligent (règle)",10.6,"-5 %"],["Aléatoire",14.9,"+34 %"],["DQN",10.1,"-10 %"]]]];
+const N_ESSAIS=10;
+const RES=[["Carrefour réel d'El Jadida (OpenStreetMap), avec piétons et heure de pointe",[["Automatique",14.6,"référence"],["Intelligent (règle)",16.8,"+15 %"],["Aléatoire",22.5,"+55 %"],["DQN",14.5,"à égalité"]]]];
 let tTab="w",tN=100,tTimer=0,tPrev=null;
 const eps=n=>Math.max(.05,1-(n-1)/60);
 function dqnSeries(){return tTab==="w"?TW:(tTab==="r"?TR:TW.map((_,i)=>eps(i+1)));}
@@ -1048,10 +1049,10 @@ function buildRes(){
   for(const [titre,li] of RES){
     h+=`<div style="grid-column:1/-1;margin-top:6px;font-weight:700">${titre}</div>`;
     for(const [nom,v,d] of li){
-      h+=`<span>${nom}</span><span class="tr"><i class="${nom==="DQN"?"me":""}" style="width:${Math.min(100,v/16*100)}%"></i></span><b>${v.toFixed(1).replace(".",",")} s · ${d}</b>`;
+      h+=`<span>${nom}</span><span class="tr"><i class="${nom==="DQN"?"me":""}" style="width:${Math.min(100,v/Math.max(...RES[0][1].map(x=>x[1]))*100)}%"></i></span><b>${v.toFixed(1).replace(".",",")} s · ${d}</b>`;
     }
   }
-  $("res").innerHTML=h;
+  $("res").innerHTML=h;set("nEssais",N_ESSAIS);
 }
 function openDqn(){
   $("ov").classList.add("open");document.body.style.overflow="hidden";

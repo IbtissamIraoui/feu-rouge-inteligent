@@ -22,13 +22,14 @@
 //            carrefour/cmd/trafic      "n1,n2" véhicules en attente sur l'axe 1 et l'axe 2
 //            carrefour/cmd/sumo        "1" (signal de présence de SUMO) ou "1|http://ip:port" ; "0" à l'arrêt
 //            carrefour/cmd/sim         1 ou 0 (trafic simulé par l'ESP32)
-//            carrefour/cmd/config      "vert,orange,toutrouge" en secondes, par exemple "5,2,1"
+//            carrefour/cmd/config      "vert,orange,toutrouge" en secondes, par exemple "15,3,2"
 // MQTT tourne dans une tâche séparée (cœur 0) : si le courtier ne répond pas, les feux ne se figent jamais.
 
 #include <WiFi.h>
 #include <WebServer.h>
 #include <PubSubClient.h>   // bibliothèque « PubSubClient » (Nick O'Leary), à installer dans l'IDE Arduino
 #include "esp_system.h"
+#include "feux.h"         // logique et sécurité des feux, testée sur le PC
 #include "page.h"
 #include "secrets.h"      // identifiants Wi-Fi (non publié) : copier secrets.example.h en secrets.h
 
@@ -61,55 +62,26 @@ const char* MQTT_USER = SECRET_MQTT_USER;
 const char* MQTT_PASS = SECRET_MQTT_PASS;
 
 // ---------- Broches : {vert, orange, rouge} de chaque feu : À ADAPTER À TES FILS ----------
-// Ordre : {vert, orange, rouge}. Noms imprimés sur la carte (Dxx = GPIOxx).
-const int FEU_A[3] = {19, 18, 4};    // A haut-gauche : vert D19, orange D18, rouge D4
-const int FEU_B[3] = {26, 14, 13};   // B haut-droite : vert D21, orange D22, rouge D23  (pas D12/D35/D34 !)
-const int FEU_C[3] = {32, 33, 25};   // C bas-droite  : vert D13, orange D27, rouge D26
-const int FEU_D[3] = {21, 22, 23};   // D bas-gauche  : vert D32, orange D25, rouge D33
+// Ordre : {vert, orange, rouge}. Noms imprimés sur la carte (Dxx = GPIOxx). Mêmes broches que la maquette et Wokwi.
+const int FEU_A[3] = {19, 18, 4};    // A haut-gauche
+const int FEU_B[3] = {26, 14, 13};   // B haut-droite
+const int FEU_C[3] = {32, 33, 25};   // C bas-droite
+const int FEU_D[3] = {21, 22, 23};   // D bas-gauche
 
-enum Couleur { VERT, ORANGE, ROUGE, ETEINT };
-enum Mode { M_AUTO = 0, M_SMART = 1, M_MANUEL = 2, M_NUIT = 3, M_STOP = 4, M_DQN = 5 };
-const int NB_MODES = 6;
-const char* NOMS_MODES[] = {"auto", "smart", "manual", "night", "stop", "dqn"};
-
-// ---------- Durées (ms) ----------
-unsigned long vertMs    = 5000;
-unsigned long orangeMs  = 2000;
-unsigned long toutRougeMs = 1000;
-
-// Module intelligent
-const unsigned long VERT_MIN   = 5000;
-const unsigned long VERT_MAX   = 20000;
-const unsigned long PAR_VOITURE = 1000;   // +1 s de vert par véhicule en attente
-const unsigned long ECOULEMENT = 2000;    // 1 véhicule passe toutes les 2 s au vert (hors SUMO)
-const unsigned long SUMO_DELAI = 3000;    // sans signal de SUMO pendant 3 s : SUMO est considéré déconnecté
+const char* NOMS_MODES[NB_MODES] = {"auto", "smart", "manual", "night", "stop", "dqn"};
 
 // ---------- État ----------
 WebServer server(80);
-int mode = M_AUTO;
-int phase = 0;   // 0: axe1 vert, 1: axe1 orange, 2: tout rouge, 3: axe2 vert, 4: axe2 orange, 5: tout rouge
-unsigned long debutPhase = 0, dureeVert = 5000;
-Couleur etatAxe[2] = {ROUGE, ROUGE};
-int axeManuel = 0;
-int voitures[2] = {0, 0};   // véhicules en attente (SUMO, simulés ou curseurs de la page)
+Carrefour feux;                 // la logique des feux (feux.h)
 bool simTrafic = false;
-unsigned long dernierEcoulement = 0, dernierSim = 0, dernierClignote = 0;
-unsigned long dernierSumo = 0;   // dernier signal reçu de SUMO (0 = jamais)
+unsigned long dernierSim = 0;
 String urlSumo = "";            // page de SUMO à afficher dans l'interface (envoyée par le pont)
-bool clignoteOn = false;
-unsigned long cycles = 0, passes[2] = {0, 0};   // cycles terminés, véhicules passés par axe
 
 // La logique des feux (loop, cœur 1) et MQTT (tâche, cœur 0) partagent l'état : on le protège par un verrou
 SemaphoreHandle_t verrou;
-volatile bool etatChange = true;   // un feu ou le mode a changé : publier tout de suite sur MQTT
 volatile bool mqttConnecte = false;
 WiFiClient clientMqtt;
 PubSubClient mqtt(clientMqtt);
-
-// SUMO est-il connecté ? (signal reçu il y a moins de 3 s)
-bool sumoActif() { return dernierSumo != 0 && millis() - dernierSumo < SUMO_DELAI; }
-// Les modes où un axe est choisi de l'extérieur (page ou agent DQN)
-bool modePilote() { return mode == M_MANUEL || mode == M_DQN; }
 
 // ---------- Sorties ----------
 // Écrit les 3 broches d'un feu pour la couleur demandée
@@ -119,145 +91,43 @@ void ecrireFeu(const int p[3], Couleur c) {
   digitalWrite(p[2], c == ROUGE);
 }
 
-// Les deux feux d'un même axe reçoivent TOUJOURS la même couleur
-void axe1(Couleur c) { if (etatAxe[0] != c) etatChange = true; etatAxe[0] = c; ecrireFeu(FEU_A, c); ecrireFeu(FEU_C, c); }  // A + C
-void axe2(Couleur c) { if (etatAxe[1] != c) etatChange = true; etatAxe[1] = c; ecrireFeu(FEU_B, c); ecrireFeu(FEU_D, c); }  // B + D
-
-// Code envoyé à la page web : 0 rouge, 1 orange, 2 vert, 3 éteint
-int codeWeb(Couleur c) {
-  switch (c) {
-    case ROUGE:  return 0;
-    case ORANGE: return 1;
-    case VERT:   return 2;
-    default:     return 3;
+// Les deux feux d'un même axe reçoivent TOUJOURS la même couleur. On n'allume jamais avant d'avoir éteint l'autre axe.
+void afficherFeux() {
+  static int montre[2] = {-1, -1};
+  int premier = feux.etat[0] == VERT ? 1 : 0;      // l'axe qui s'arrête d'abord
+  for (int k = 0; k < 2; k++) {
+    int a = k == 0 ? premier : 1 - premier;
+    if (montre[a] == feux.etat[a]) continue;
+    montre[a] = feux.etat[a];
+    ecrireFeu(a == 0 ? FEU_A : FEU_B, (Couleur)feux.etat[a]);
+    ecrireFeu(a == 0 ? FEU_C : FEU_D, (Couleur)feux.etat[a]);
   }
 }
 
 void testBroches() {
-  const int* feux[4] = {FEU_A, FEU_B, FEU_C, FEU_D};
+  const int* leds[4] = {FEU_A, FEU_B, FEU_C, FEU_D};
   const char* noms[4] = {"A", "B", "C", "D"};
   for (int f = 0; f < 4; f++) {
     for (int c = 0; c < 3; c++) {
-      for (int k = 0; k < 4; k++) ecrireFeu(feux[k], ETEINT);
-      digitalWrite(feux[f][c], HIGH);
-      Serial.printf("Feu %s couleur %d -> broche %d\n", noms[f], c, feux[f][c]);
+      for (int k = 0; k < 4; k++) ecrireFeu(leds[k], ETEINT);
+      digitalWrite(leds[f][c], HIGH);
+      Serial.printf("Feu %s couleur %d -> broche %d\n", noms[f], c, leds[f][c]);
       delay(1500);
     }
   }
 }
 
 // ---------- Logique ----------
-unsigned long calculVert(int axe) {
-  unsigned long d = VERT_MIN + PAR_VOITURE * (unsigned long)voitures[axe];
-  if (d > VERT_MAX) d = VERT_MAX;
-  return d;
-}
-
-// On passe d'abord au rouge l'axe qui s'arrête, puis on active l'autre : jamais deux verts
-void entrerPhase(int p) {
-  phase = p;
-  debutPhase = millis();
-  dernierEcoulement = millis();
-  switch (p) {
-    case 0: axe2(ROUGE);  axe1(VERT);   dureeVert = (mode == M_SMART) ? calculVert(0) : vertMs; break;
-    case 1: axe2(ROUGE);  axe1(ORANGE); break;
-    case 3: axe1(ROUGE);  axe2(VERT);   dureeVert = (mode == M_SMART) ? calculVert(1) : vertMs; break;
-    case 4: axe1(ROUGE);  axe2(ORANGE); break;
-    default: axe1(ROUGE); axe2(ROUGE);  break;   // 2 et 5 : tout rouge
-  }
-}
-
-void changerMode(int m) {
-  int ancien = mode;
-  mode = m;
-  etatChange = true;
-  Serial.printf("Mode : %s\n", NOMS_MODES[m]);
-  if (m == M_NUIT) { clignoteOn = false; dernierClignote = 0; }
-  else if (m == M_STOP) { axe1(ROUGE); axe2(ROUGE); }
-  else if (ancien == M_NUIT || ancien == M_STOP) {
-    // on repart par un "tout rouge" de sécurité
-    entrerPhase((modePilote() && axeManuel == 1) ? 2 : 5);
-  } else {
-    // on garde la phase en cours : pas de changement brusque des feux
-    if (phase == 0 || phase == 3) dureeVert = (m == M_SMART) ? calculVert(phase == 0 ? 0 : 1) : vertMs;
-  }
-}
-
 void mettreAJour() {
   unsigned long now = millis();
-
-  // Mode DQN sans SUMO : l'agent ne peut plus décider, on revient au mode Intelligent
-  if (mode == M_DQN && !sumoActif()) changerMode(M_SMART);
-
   // Trafic simulé : arrivées aléatoires de véhicules (jamais pendant que SUMO fournit le vrai trafic)
-  if (simTrafic && !sumoActif() && now - dernierSim >= 1500) {
+  if (simTrafic && !feux.sumoActif(now) && now - dernierSim >= 1500) {
     dernierSim = now;
     int a = random(2);
-    if (voitures[a] < 30) voitures[a] += random(1, 3);
+    feux.trafic(a, feux.voitures[a] + (int)random(1, 3));
   }
-
-  if (mode == M_NUIT) {
-    if (now - dernierClignote >= 500) {
-      dernierClignote = now;
-      clignoteOn = !clignoteOn;
-      axe1(clignoteOn ? ORANGE : ETEINT);
-      axe2(clignoteOn ? ORANGE : ETEINT);
-    }
-    return;
-  }
-  if (mode == M_STOP) return;
-
-  unsigned long el = now - debutPhase;
-
-  switch (phase) {
-    case 0:
-    case 3: {
-      int a = (phase == 0) ? 0 : 1;
-      // Les véhicules s'écoulent pendant le vert (avec SUMO, ils partent vraiment dans la simulation)
-      if (now - dernierEcoulement >= ECOULEMENT) {
-        dernierEcoulement = now;
-        if (!sumoActif() && voitures[a] > 0) { voitures[a]--; passes[a]++; }
-      }
-      bool fin = false;
-      if (mode == M_AUTO) fin = el >= vertMs;
-      else if (mode == M_SMART)
-        fin = (el >= dureeVert) || (el >= VERT_MIN && voitures[a] == 0 && voitures[1 - a] > 0);
-      else if (modePilote()) fin = (axeManuel != a);
-      if (fin) entrerPhase(phase + 1);
-      break;
-    }
-    case 1:
-    case 4:
-      if (el >= orangeMs) entrerPhase(phase + 1);
-      break;
-    case 2:
-    case 5:
-      if (el >= toutRougeMs) {
-        int suivante = (phase + 1) % 6;
-        if (suivante == 0) cycles++;
-        entrerPhase(suivante);
-      }
-      break;
-  }
-}
-
-// Temps restant dans la phase en cours (ms), -1 si la durée n'est pas définie
-long tempsRestant() {
-  if (mode == M_NUIT || mode == M_STOP) return -1;
-  long ecoule = (long)(millis() - debutPhase);
-  long total;
-  switch (phase) {
-    case 0:
-    case 3:
-      if (modePilote()) return -1;
-      total = (mode == M_SMART) ? (long)dureeVert : (long)vertMs;
-      break;
-    case 1:
-    case 4: total = (long)orangeMs; break;
-    default: total = (long)toutRougeMs; break;
-  }
-  long reste = total - ecoule;
-  return reste < 0 ? 0 : reste;
+  feux.mettreAJour(now);
+  afficherFeux();
 }
 
 // ---------- Commandes (partagées par la page web et MQTT) ----------
@@ -265,47 +135,36 @@ long tempsRestant() {
 int commandeMode(const String& m) {
   for (int i = 0; i < NB_MODES; i++)
     if (m == NOMS_MODES[i]) {
-      // Le mode DQN n'a de sens que si SUMO (donc l'agent) est connecté
-      if (i == M_DQN && !sumoActif()) return 409;
-      changerMode(i);
+      if (!feux.changerMode(i, millis())) return 409;
+      Serial.printf("Mode : %s\n", NOMS_MODES[i]);
       return 200;
     }
   return 400;
 }
 
-void commandeManuel(int g) { axeManuel = constrain(g, 0, 1); }
-
-void commandeTrafic(int g, int n) { voitures[constrain(g, 0, 1)] = constrain(n, 0, 30); }
-
 // Signal de présence envoyé par le pont SUMO (on=1) ; on=0 à l'arrêt propre
 void commandeSumo(bool on, const String& u) {
-  dernierSumo = on ? millis() : 0;
+  feux.signalSumo(on, millis());
   // on n'accepte qu'une adresse http://adresse:port, sans guillemet ni espace
   if (u.length() > 0 && u.length() < 80 && u.startsWith("http://") && u.indexOf('"') < 0 && u.indexOf(' ') < 0 && u.indexOf('<') < 0)
     urlSumo = u;
 }
 
-void commandeConfig(int vert, int orange, int rouge) {
-  vertMs      = constrain(vert, 3, 30) * 1000UL;
-  orangeMs    = constrain(orange, 1, 5) * 1000UL;
-  toutRougeMs = constrain(rouge, 0, 3) * 1000UL;
-  etatChange = true;
-}
-
 // État complet en JSON (page web, pont SUMO et MQTT)
 String etatJson() {
+  uint32_t now = millis();
   String j;
   j.reserve(420);
-  j = "{\"mode\":\"" + String(NOMS_MODES[mode]) + "\",";
-  j += "\"l\":[" + String(codeWeb(etatAxe[0])) + "," + String(codeWeb(etatAxe[1])) + "],";
-  j += "\"c\":[" + String(voitures[0]) + "," + String(voitures[1]) + "],";
+  j = "{\"mode\":\"" + String(NOMS_MODES[feux.mode]) + "\",";
+  j += "\"l\":[" + String(feux.etat[0]) + "," + String(feux.etat[1]) + "],";
+  j += "\"c\":[" + String(feux.voitures[0]) + "," + String(feux.voitures[1]) + "],";
   j += "\"sim\":" + String(simTrafic ? "true" : "false") + ",";
-  j += "\"sumo\":" + String(sumoActif() ? "true" : "false") + ",";
-  j += "\"url\":\"" + String(sumoActif() ? urlSumo : String("")) + "\",";
-  j += "\"green\":" + String(dureeVert) + ",";
-  j += "\"phase\":" + String(phase) + ",\"rem\":" + String(tempsRestant()) + ",\"cycles\":" + String(cycles) + ",";
-  j += "\"passed\":[" + String(passes[0]) + "," + String(passes[1]) + "],";
-  j += "\"cfg\":{\"g\":" + String(vertMs / 1000) + ",\"y\":" + String(orangeMs / 1000) + ",\"r\":" + String(toutRougeMs / 1000) + "},";
+  j += "\"sumo\":" + String(feux.sumoActif(now) ? "true" : "false") + ",";
+  j += "\"url\":\"" + String(feux.sumoActif(now) ? urlSumo : String("")) + "\",";
+  j += "\"green\":" + String(feux.dureeVert) + ",";
+  j += "\"phase\":" + String(feux.phase) + ",\"rem\":" + String((long)feux.tempsRestant(now)) + ",\"cycles\":" + String(feux.cycles) + ",";
+  j += "\"passed\":[" + String(feux.passes[0]) + "," + String(feux.passes[1]) + "],";
+  j += "\"cfg\":{\"g\":" + String(feux.vertMs / 1000) + ",\"y\":" + String(feux.orangeMs / 1000) + ",\"r\":" + String(feux.rougeMs / 1000) + "},";
   // santé de la carte, pour le tableau de bord
   bool sta = WiFi.getMode() == WIFI_STA;
   j += "\"sys\":{\"up\":" + String(millis() / 1000) + ",\"rssi\":" + String(sta ? WiFi.RSSI() : 0) + ",\"heap\":" + String(ESP.getFreeHeap());
@@ -321,9 +180,9 @@ void handleMode() {
   server.send(r, "text/plain", r == 200 ? "ok" : (r == 409 ? "sumo" : "mode"));
 }
 
-void handleManual() { commandeManuel(server.arg("g").toInt()); server.send(200, "text/plain", "ok"); }
+void handleManual() { feux.vouloir(server.arg("g").toInt()); server.send(200, "text/plain", "ok"); }
 
-void handleTraffic() { commandeTrafic(server.arg("g").toInt(), server.arg("n").toInt()); server.send(200, "text/plain", "ok"); }
+void handleTraffic() { feux.trafic(server.arg("g").toInt(), server.arg("n").toInt()); server.send(200, "text/plain", "ok"); }
 
 void handleSumo() {
   commandeSumo(server.arg("on").toInt() == 1, server.hasArg("url") ? server.arg("url") : String(""));
@@ -333,7 +192,7 @@ void handleSumo() {
 void handleSim() { simTrafic = server.arg("on").toInt() == 1; server.send(200, "text/plain", "ok"); }
 
 void handleConfig() {
-  commandeConfig(server.arg("green").toInt(), server.arg("yellow").toInt(), server.arg("allred").toInt());
+  feux.regler(server.arg("green").toInt(), server.arg("yellow").toInt(), server.arg("allred").toInt());
   server.send(200, "text/plain", "ok");
 }
 
@@ -346,10 +205,10 @@ void recuMqtt(char* topic, byte* charge, unsigned int n) {
   v.trim();
   xSemaphoreTake(verrou, portMAX_DELAY);
   if (t == "carrefour/cmd/mode") commandeMode(v);
-  else if (t == "carrefour/cmd/manuel") commandeManuel(v.toInt());
+  else if (t == "carrefour/cmd/manuel") feux.vouloir(v.toInt());
   else if (t == "carrefour/cmd/trafic") {
     int k = v.indexOf(',');
-    if (k > 0) { commandeTrafic(0, v.substring(0, k).toInt()); commandeTrafic(1, v.substring(k + 1).toInt()); }
+    if (k > 0) { feux.trafic(0, v.substring(0, k).toInt()); feux.trafic(1, v.substring(k + 1).toInt()); }
   }
   else if (t == "carrefour/cmd/sumo") {
     int k = v.indexOf('|');
@@ -358,7 +217,7 @@ void recuMqtt(char* topic, byte* charge, unsigned int n) {
   else if (t == "carrefour/cmd/sim") simTrafic = v.toInt() == 1;
   else if (t == "carrefour/cmd/config") {
     int a = v.indexOf(','), b = v.indexOf(',', a + 1);
-    if (a > 0 && b > a) commandeConfig(v.substring(0, a).toInt(), v.substring(a + 1, b).toInt(), v.substring(b + 1).toInt());
+    if (a > 0 && b > a) feux.regler(v.substring(0, a).toInt(), v.substring(a + 1, b).toInt(), v.substring(b + 1).toInt());
   }
   xSemaphoreGive(verrou);
 }
@@ -384,7 +243,7 @@ void tacheMqtt(void*) {
           mqtt.subscribe("carrefour/cmd/#");
           Serial.printf("MQTT connecte a %s:%u\n", MQTT_HOST, MQTT_PORT);
           attente = 2000;
-          etatChange = true;
+          feux.change = true;
         } else {
           Serial.printf("MQTT : echec (code %d), nouvel essai dans %lu s\n", mqtt.state(), attente / 1000);
           attente = min(attente * 2, 30000UL);   // 2 s, 4 s, 8 s ... 30 s
@@ -393,9 +252,9 @@ void tacheMqtt(void*) {
     } else {
       mqttConnecte = true;
       mqtt.loop();
-      if (etatChange || millis() - dernierePub >= 1000) {
+      if (feux.change || millis() - dernierePub >= 1000) {
         xSemaphoreTake(verrou, portMAX_DELAY);
-        etatChange = false;
+        feux.change = false;
         String j = etatJson();
         xSemaphoreGive(verrou);
         mqtt.publish("carrefour/etat", j.c_str(), true);
@@ -414,16 +273,15 @@ void setup() {
   // 4/5/6/7 = plantage ou chien de garde. Si on voit 9 ou un plantage en boucle, voir l'alimentation USB.
   Serial.printf("\nDemarrage. Raison du redemarrage : %d\n", (int)esp_reset_reason());
   verrou = xSemaphoreCreateMutex();
-  const int* feux[4] = {FEU_A, FEU_B, FEU_C, FEU_D};
+  const int* leds[4] = {FEU_A, FEU_B, FEU_C, FEU_D};
   for (int f = 0; f < 4; f++)
     for (int c = 0; c < 3; c++) {
-      pinMode(feux[f][c], OUTPUT);
-      digitalWrite(feux[f][c], LOW);
+      pinMode(leds[f][c], OUTPUT);
+      digitalWrite(leds[f][c], LOW);
     }
   if (MODE_TEST) return;   // en test : pas de Wi-Fi, loop() fait le test des broches
 
-  axe1(ROUGE);
-  axe2(ROUGE);
+  afficherFeux();   // tout rouge pendant la connexion
 
   WiFi.mode(WIFI_STA);
   WiFi.setTxPower(WIFI_POWER_11dBm);   // moins de pic de courant au démarrage du Wi-Fi (évite les redémarrages)
@@ -451,7 +309,7 @@ void setup() {
   server.begin();
 
   randomSeed(esp_random());
-  entrerPhase(0);
+  feux.demarrer(millis());
 
   if (MQTT_HOST[0]) xTaskCreatePinnedToCore(tacheMqtt, "mqtt", 6144, nullptr, 1, nullptr, 0);
   else Serial.println("MQTT desactive (SECRET_MQTT_HOST vide dans secrets.h)");

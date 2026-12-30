@@ -29,15 +29,17 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
+from concurrent.futures import ProcessPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import xml.etree.ElementTree as ET
 
 try:
-    import traci
+    from simulateur import ErreurSumo, traci
     from sumolib import checkBinary
 except ImportError:
     sys.exit("SUMO n'est pas installé pour Python. Tapez :  pip install eclipse-sumo traci sumolib")
 
+import feux
 import reseau                                       # réseau actif : réel (OpenStreetMap) ou simple
 
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
@@ -47,7 +49,6 @@ APPROCHES = reseau.APPROCHES                        # routes où l'on compte les
 PAS = 0.1                                           # durée d'un pas de simulation (s)
 ESP_TOLERANCE = 6.0                                 # secondes sans réponse avant de déclarer l'ESP32 injoignable
 LETTRE = {0: "r", 1: "y", 2: "G", 3: "r"}           # code ESP32 -> lettre SUMO (rouge, orange, vert)
-CODES_PHASE = {0: [2, 0], 1: [1, 0], 2: [0, 0], 3: [0, 2], 4: [0, 1], 5: [0, 0]}
 
 
 # ----------------------------------------------------------------------------------------
@@ -186,35 +187,21 @@ class Esp32Mqtt:
 # Même logique de feux que l'ESP32, pour tester SUMO sans carte (--local, --comparer)
 # ----------------------------------------------------------------------------------------
 class ControleurLocal:
-    def __init__(self, mode, vert=5.0, orange=2.0, rouge=1.0):
-        self.mode, self.v, self.o, self.r = mode, vert, orange, rouge
-        self.phase, self.debut, self.duree_vert = 0, 0.0, vert
+    """La logique de l'ESP32 (feux.py) en mode Automatique ou Intelligent, avec l'heure en secondes."""
 
-    def _vert_pour(self, n):
-        return min(20.0, 5.0 + n) if self.mode == "smart" else self.v
+    def __init__(self, mode, vert=None):
+        self.feux = feux.Carrefour(0, mode)
+        if vert:
+            self.feux.regler(vert, 0, 0)
+        self.feux.demarrer_au_vert(0, 0)
 
-    def _entrer(self, p, t, files):
-        self.phase, self.debut = p, t
-        if p == 0:
-            self.duree_vert = self._vert_pour(files[0])
-        elif p == 3:
-            self.duree_vert = self._vert_pour(files[1])
-
-    def codes(self, t, files, totaux=None):
-        el, p = t - self.debut, self.phase
-        if p in (0, 3):
-            a = 0 if p == 0 else 1
-            fin = el >= self.duree_vert
-            if self.mode == "smart":
-                fin = fin or (el >= 5.0 and files[a] == 0 and files[1 - a] > 0)
-            if fin:
-                self._entrer(p + 1, t, files)
-        elif p in (1, 4):
-            if el >= self.o:
-                self._entrer(p + 1, t, files)
-        elif el >= self.r:
-            self._entrer((p + 1) % 6, t, files)
-        return CODES_PHASE[self.phase]
+    def codes(self, t, files):
+        ms = round(t * 1000)
+        self.feux.signal_sumo(True, ms)                # les voitures partent dans SUMO, pas dans le compteur
+        for axe in (0, 1):
+            self.feux.trafic(axe, files[axe])
+        self.feux.mettre_a_jour(ms)
+        return list(self.feux.etat)
 
 
 class ControleurPilote:
@@ -223,13 +210,13 @@ class ControleurPilote:
     def __init__(self, pilote):
         self.pilote = pilote
 
-    def codes(self, t, files, totaux=None):
-        return self.pilote.pas(t, files, totaux or [0, 0])[0]
+    def codes(self, t, files):
+        return self.pilote.pas(t)[0]
 
 
 def creer_controleur(nom, args):
     if nom in ("auto", "smart"):
-        return ControleurLocal(nom)
+        return ControleurLocal(nom, args.vert if nom == "auto" else None)
     try:
         import dqn_feux
     except ImportError as e:
@@ -467,21 +454,17 @@ def nb_vehicules(axe):
     return sum(traci.edge.getLastStepVehicleNumber(e) for e in APPROCHES[axe])
 
 
-def stats_trajets(fichier):
-    attentes, pertes, durees = [], [], []
-    try:
-        for t in ET.parse(fichier).getroot().iter("tripinfo"):
-            attentes.append(float(t.get("waitingTime")))
-            pertes.append(float(t.get("timeLoss")))
-            durees.append(float(t.get("duration")))
-    except (OSError, ET.ParseError):
-        pass
-    n = len(attentes)
-    return {"arrives": n,
-            "attente_moy": sum(attentes) / n if n else 0.0,
-            "perte_moy": sum(pertes) / n if n else 0.0,
-            "trajet_moy": sum(durees) / n if n else 0.0,
-            "trajet_max": max(durees) if durees else 0.0}
+def stats_trajets(fichier, non_entres):
+    """Statistiques sur TOUTES les voitures parties, y compris celles qui sont encore bloquées à la fin.
+    Ne compter que les voitures arrivées cacherait un carrefour bloqué : les voitures coincées n'y figureraient pas.
+    L'attente comprend le retard à l'entrée du réseau, quand la file est trop longue pour laisser entrer la voiture."""
+    trajets = [t for t in ET.parse(fichier).getroot().iter("tripinfo")]
+    attentes = [float(t.get("waitingTime")) + float(t.get("departDelay")) for t in trajets]
+    arrives = [t for t in trajets if float(t.get("arrival")) >= 0]
+    n = max(1, len(trajets))
+    return {"arrives": len(arrives), "en_route": len(trajets) - len(arrives), "non_entres": non_entres,
+            "attente_moy": sum(attentes) / n, "attente_max": max(attentes, default=0.0),
+            "perte_moy": sum(float(t.get("timeLoss")) + float(t.get("departDelay")) for t in trajets) / n}
 
 
 LAMPES = {"r": 0, "y": 1, "g": 2, "o": 1}
@@ -538,7 +521,8 @@ def simuler(args, mode_local=None, esp=None, pilote=None, jumeau=None):
     sortie = os.path.join(tempfile.gettempdir(), "tripinfo_%d.xml" % os.getpid())
     cmd = [checkBinary("sumo-gui" if args.gui else "sumo"), "-c", CFG,
            "--step-length", str(PAS), "--scale", str(args.scale), "--seed", str(args.seed),
-           "--tripinfo-output", sortie, "--duration-log.disable", "true"]
+           "--tripinfo-output", sortie, "--tripinfo-output.write-unfinished", "true",
+           "--duration-log.disable", "true"]
     if args.gui:
         cmd += ["--start", "true", "--quit-on-end", "true"]
         satellite = reseau.REEL and os.path.exists(os.path.join(DOSSIER, "reel", "satellite.jpg"))
@@ -559,28 +543,26 @@ def simuler(args, mode_local=None, esp=None, pilote=None, jumeau=None):
 
     controleur = creer_controleur(mode_local, args) if mode_local else None
     t0 = time.time()
-    dernier_affichage = -99.0
+    dernier_affichage, non_entres = -99.0, 0
     try:
         while traci.simulation.getTime() < args.duree:
             t = traci.simulation.getTime()
             files = [file_attente(0), file_attente(1)]
 
             if controleur:
-                codes, mode = controleur.codes(t, files, [nb_vehicules(0), nb_vehicules(1)]), "local-" + mode_local
+                codes, mode = controleur.codes(t, files), "local-" + mode_local
             else:
                 esp.a_envoyer = [min(30, f) for f in files]
                 etat = esp.etat
                 if pilote and etat and etat.get("mode") == "dqn":   # mode DQN choisi dans l'interface
-                    axe = pilote.pas(t, files, [nb_vehicules(0), nb_vehicules(1)])[1]
+                    axe = pilote.pas(t, etat["l"])[1]
                     if axe is not None:
                         esp.axe_voulu = axe
                 codes, mode = (etat["l"], etat["mode"]) if etat else ([0, 0], "stop")
 
-            if mode == "night":
-                etat_sumo = "o" * n_liens                      # feux éteints clignotants : priorité à droite
-            elif mode == "stop":
-                etat_sumo = "r" * n_liens
-            else:
+            if codes in ([1, 1], [3, 3]):
+                etat_sumo = "o" * n_liens                      # clignotant de nuit : priorité à droite
+            else:                                              # Stop et Nuit passent d'abord par l'orange et le rouge
                 etat_sumo = reseau.etat_feux(codes, axe_du_lien)
             traci.trafficlight.setRedYellowGreenState(TLS, etat_sumo)
             if args.gui:
@@ -609,19 +591,49 @@ def simuler(args, mode_local=None, esp=None, pilote=None, jumeau=None):
                 retard = t0 + (traci.simulation.getTime() / args.vitesse) - time.time()
                 if retard > 0:
                     time.sleep(retard)
-    except traci.exceptions.FatalTraCIError:
+        non_entres = len(traci.simulation.getPendingVehicles())
+    except ErreurSumo:
         print("La fenêtre SUMO a été fermée.")
     finally:
         try:
             traci.close()
         except Exception:
             pass
-    return stats_trajets(sortie)
+    try:
+        return stats_trajets(sortie, non_entres)
+    finally:
+        os.remove(sortie)
 
 
 def afficher(titre, s):
-    print("  %-22s %3d véhicules | attente moy. %5.1f s | trajet moy. %5.1f s | trajet max %5.1f s" % (
-        titre, s["arrives"], s["attente_moy"], s["trajet_moy"], s["trajet_max"]))
+    print("  %-22s %4.0f arrivés | %3.0f pas encore | attente moy. %5.1f s | attente max %5.0f s" % (
+        titre, s["arrives"], s["en_route"] + s["non_entres"], s["attente_moy"], s["attente_max"]))
+
+
+# quantiles de Student à 95 %, pour 1 à 30 degrés de liberté
+STUDENT = [12.71, 4.30, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26, 2.23, 2.20, 2.18, 2.16, 2.14, 2.13,
+           2.12, 2.11, 2.10, 2.09, 2.09, 2.08, 2.07, 2.07, 2.06, 2.06, 2.06, 2.05, 2.05, 2.05, 2.04]
+
+
+def ecart_moyen(a, b):
+    """(moyenne de a - b, marge à 95 %) sur les mêmes graines. Marge None avec un seul essai."""
+    d = [x - y for x, y in zip(a, b)]
+    m = sum(d) / len(d)
+    if len(d) < 2:
+        return m, None
+    ecart_type = math.sqrt(sum((x - m) ** 2 for x in d) / (len(d) - 1))
+    return m, STUDENT[min(len(d) - 1, 30) - 1] * ecart_type / math.sqrt(len(d))
+
+
+def essai(tache):
+    """Un essai, dans son propre processus."""
+    mode, graine, options = tache
+    a = argparse.Namespace(**options)
+    a.seed, a.silence = graine, True
+    return simuler(a, mode_local=mode)
+
+
+COLONNES = ["arrives", "en_route", "non_entres", "attente_moy", "attente_max", "perte_moy"]
 
 
 def comparer(args):
@@ -633,33 +645,30 @@ def comparer(args):
         print("(Pas de modèle DQN : lancez d'abord  python dqn_feux.py)")
     graines = [args.seed + i for i in range(args.graines)]
     print("Comparaison : %.0f s de trafic simulé, trafic x%.1f, graines %s" % (args.duree, args.scale, graines))
-    lignes, moyennes = [], {}
+    taches = [(m, g, vars(args)) for m, _ in methodes for g in graines]
+    with ProcessPoolExecutor(min(len(taches), max(1, (os.cpu_count() or 2) - 2))) as p:
+        resultats = list(p.map(essai, taches))
+    par_mode = {m: [r for t, r in zip(taches, resultats) if t[0] == m] for m, _ in methodes}
+
+    print("\nRésultats sur %d essai(s), toutes les voitures comptées :" % len(graines))
     for m, nom in methodes:
-        res = []
-        for g in graines:
-            a = argparse.Namespace(**vars(args))
-            a.seed, a.silence = g, True
-            s = simuler(a, mode_local=m)
-            res.append(s)
-            lignes.append([nom, g, s["arrives"], round(s["attente_moy"], 2), round(s["perte_moy"], 2),
-                           round(s["trajet_moy"], 2), round(s["trajet_max"], 2)])
-        moyennes[m] = {k: sum(r[k] for r in res) / len(res) for k in res[0]}
-        moyennes[m]["trajet_max"] = max(r["trajet_max"] for r in res)
-    print("\nRésultats (moyenne sur %d essai(s)) :" % len(graines))
-    for m, nom in methodes:
-        afficher(nom, moyennes[m])
-    base = moyennes["auto"]["attente_moy"]
-    if base > 0:
-        print("\nAttente moyenne par rapport au mode Automatique :")
-        for m, nom in methodes[1:]:
-            print("  %-22s %+.0f %%" % (nom, (moyennes[m]["attente_moy"] - base) / base * 100))
-    fichier = os.path.join(DOSSIER, "resultats_comparaison.csv")
-    with open(fichier, "w", newline="", encoding="utf-8") as f:
+        res = par_mode[m]
+        moyenne = {k: sum(r[k] for r in res) / len(res) for k in COLONNES}
+        moyenne["attente_max"] = max(r["attente_max"] for r in res)
+        afficher(nom, moyenne)
+    print("\nÉcart d'attente moyenne, essai par essai (négatif = mieux) :")
+    attentes = {m: [r["attente_moy"] for r in res] for m, res in par_mode.items()}
+    for m, ref in [(m, "auto") for m, _ in methodes[1:]] + ([("dqn", "smart")] if "dqn" in attentes else []):
+        ecart, marge = ecart_moyen(attentes[m], attentes[ref])
+        noms = dict(methodes)
+        print("  %-22s contre %-20s %+6.1f s %s" % (noms[m], noms[ref], ecart, "" if marge is None else
+              "± %.1f  (%s)" % (marge, "écart net" if abs(ecart) > marge else "écart non prouvé")))
+    with open(args.sortie, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["methode", "graine", "vehicules", "attente_moy_s", "temps_perdu_moy_s",
-                    "trajet_moy_s", "trajet_max_s"])
-        w.writerows(lignes)
-    print("\nDétail enregistré dans", fichier)
+        w.writerow(["methode", "graine", *COLONNES])
+        for (m, g, _), r in zip(taches, resultats):
+            w.writerow([dict(methodes)[m], g, *(round(r[k], 2) for k in COLONNES)])
+    print("\nDétail enregistré dans", args.sortie)
 
 
 def main():
@@ -677,7 +686,10 @@ def main():
                    help="avec --esp : l'agent DQN choisit l'axe au vert, l'ESP32 allume les feux")
     p.add_argument("--modele", default=os.path.join(DOSSIER, "dqn_modele.npz"),
                    help="fichier du modèle DQN (défaut : dqn_modele.npz)")
-    p.add_argument("--graines", type=int, default=1, help="avec --comparer : nombre d'essais (défaut : 1)")
+    p.add_argument("--graines", type=int, default=10, help="avec --comparer : nombre d'essais (défaut : 10)")
+    p.add_argument("--sortie", default=os.path.join(DOSSIER, "resultats_comparaison.csv"),
+                   help="avec --comparer : fichier CSV du détail")
+    p.add_argument("--vert", type=int, default=None, help="durée du vert du mode Automatique, en secondes")
     p.add_argument("--gui", action="store_true", help="ouvre la fenêtre graphique SUMO")
     p.add_argument("--web", action="store_true",
                    help="ouvre l'interface dans le navigateur ; sans --esp ni --mqtt, un ESP32 virtuel remplace la carte")
@@ -687,7 +699,7 @@ def main():
     p.add_argument("--fond-largeur", type=float, default=56.5,
                    help="largeur réelle de la photo en mètres (défaut : 56.5, photo d'El Jadida)")
     p.add_argument("--duree", type=float, default=None,
-                   help="durée simulée en secondes (défaut : 900, ou 3600 avec --web)")
+                   help="durée simulée en secondes (défaut : 900, 1800 avec --comparer, 3600 avec --web)")
     p.add_argument("--scale", type=float, default=1.0, help="multiplie le trafic (défaut : 1.0)")
     p.add_argument("--seed", type=int, default=42, help="graine aléatoire (même trafic à chaque fois)")
     p.add_argument("--vitesse", type=float, default=None,
@@ -711,7 +723,7 @@ def main():
         interface = "http://" + args.esp.split("://")[-1].rstrip("/")
 
     if args.duree is None:
-        args.duree = 3600.0 if args.web else 900.0
+        args.duree = 3600.0 if args.web else 1800.0 if args.comparer else 900.0
     if args.vitesse is None:
         args.vitesse = 1.0 if (args.esp or args.mqtt or args.gui or args.web) else 0.0
     if (args.esp or args.mqtt) and args.vitesse != 1.0:
@@ -755,7 +767,7 @@ def main():
         try:
             s = simuler(args, esp=esp, pilote=pilote, jumeau=jumeau)
         except KeyboardInterrupt:
-            s = {"arrives": 0, "attente_moy": 0, "perte_moy": 0, "trajet_moy": 0, "trajet_max": 0}
+            s = dict.fromkeys(COLONNES, 0)
         esp.fermer()
     else:
         s = simuler(args, mode_local=args.local, jumeau=jumeau)

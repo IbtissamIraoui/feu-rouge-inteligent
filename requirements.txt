@@ -1,0 +1,8 @@
+# Versions utilisées pour les résultats du README. libsumo (facultatif) rend les simulations sans fenêtre plus rapides.
+eclipse-sumo==1.29.0
+traci==1.29.0
+sumolib==1.29.0
+libsumo==1.29.0
+numpy==2.6.0
+paho-mqtt==2.2.0
+pillow

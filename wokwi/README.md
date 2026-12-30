@@ -7,7 +7,7 @@ sur les **mêmes broches** que `carrefour_esp32.ino`. Le programme qui tourne es
 |---|---|
 | ![Wokwi : axe 1 au vert](../docs/captures/wokwi_axe1_vert.png) | ![Wokwi : axe 2 au vert](../docs/captures/wokwi_axe2_vert.png) |
 
-Les deux feux d'un même axe changent toujours ensemble ; entre les deux axes, il y a l'orange puis 1 s de tout rouge.
+Les deux feux d'un même axe changent toujours ensemble ; entre les deux axes, il y a l'orange puis au moins 2 s de tout rouge.
 
 | Feu | Vert | Orange | Rouge | Place |
 |---|---|---|---|---|
@@ -18,10 +18,10 @@ Les deux feux d'un même axe changent toujours ensemble ; entre les deux axes, i
 
 ## Sur wokwi.com (navigateur)
 
-1. `python wokwi/preparer.py` : copie le firmware dans ce dossier (`sketch.ino` et `page.h`).
+1. `python wokwi/preparer.py` : copie le firmware dans ce dossier (`sketch.ino`, `page.h` et `feux.h`).
 2. Ouvrir <https://wokwi.com/projects/new/esp32>.
-3. Menu ▾ à gauche des onglets → **Upload file(s)…** → choisir les 5 fichiers de ce dossier :
-   `sketch.ino`, `page.h`, `secrets.h`, `diagram.json`, `libraries.txt` (remplacer ceux qui existent).
+3. Menu ▾ à gauche des onglets → **Upload file(s)…** → choisir les 6 fichiers de ce dossier :
+   `sketch.ino`, `page.h`, `feux.h`, `secrets.h`, `diagram.json`, `libraries.txt` (remplacer ceux qui existent).
 4. Lancer la simulation ▶. Le moniteur série affiche les changements de mode et la connexion au Wi-Fi virtuel
    `Wokwi-GUEST`.
 5. **Save** (compte Wokwi gratuit) pour garder le projet et obtenir un lien à partager.

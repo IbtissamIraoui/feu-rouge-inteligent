@@ -2,11 +2,11 @@
 """
 Prépare la maquette Wokwi à partir du vrai firmware (carrefour_esp32/).
 
-  python wokwi/preparer.py            # copie le firmware : sketch.ino + page.h
+  python wokwi/preparer.py            # copie le firmware : sketch.ino, page.h, feux.h
   python wokwi/preparer.py --compiler # en plus, compile pour l'extension Wokwi de VS Code
 
 Les fichiers à mettre dans un projet ESP32 sur wokwi.com sont ensuite dans le dossier wokwi/ :
-sketch.ino, page.h, secrets.h, diagram.json, libraries.txt.
+sketch.ino, page.h, feux.h, secrets.h, diagram.json, libraries.txt.
 """
 import argparse
 import os
@@ -34,11 +34,12 @@ def main():
     args = p.parse_args()
 
     shutil.copyfile(os.path.join(FIRMWARE, "carrefour_esp32.ino"), os.path.join(ICI, "sketch.ino"))
-    shutil.copyfile(os.path.join(FIRMWARE, "page.h"), os.path.join(ICI, "page.h"))
-    print("Copiés dans wokwi/ : sketch.ino et page.h (depuis carrefour_esp32/)")
+    for f in ("page.h", "feux.h"):
+        shutil.copyfile(os.path.join(FIRMWARE, f), os.path.join(ICI, f))
+    print("Copiés dans wokwi/ : sketch.ino, page.h et feux.h (depuis carrefour_esp32/)")
 
     if not args.compiler:
-        print("Sur wokwi.com : nouveau projet ESP32, puis remplacer/ajouter sketch.ino, page.h, secrets.h,"
+        print("Sur wokwi.com : nouveau projet ESP32, puis remplacer/ajouter sketch.ino, page.h, feux.h, secrets.h,"
               " diagram.json et libraries.txt.")
         return
 
@@ -48,7 +49,7 @@ def main():
     # arduino-cli veut un dossier dont le nom est celui du croquis
     dossier = os.path.join(ICI, "build", "sketch")
     os.makedirs(dossier, exist_ok=True)
-    for f in ("page.h", "secrets.h"):
+    for f in ("page.h", "feux.h", "secrets.h"):
         shutil.copyfile(os.path.join(ICI, f), os.path.join(dossier, f))
     shutil.copyfile(os.path.join(ICI, "sketch.ino"), os.path.join(dossier, "sketch.ino"))
     sortie = os.path.join(ICI, "build")
